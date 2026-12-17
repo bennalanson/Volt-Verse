@@ -1,0 +1,93 @@
+[
+  {
+    "id": "photovoltaic-effect",
+    "term": "Photovoltaic Effect",
+    "acronym": "PV",
+    "category": "Solar",
+    "tags": [ "solar", "semiconductor", "electricity", "silicon" ],
+    "relatedTermIds": [ "levelized-cost-of-energy", "inverter", "net-metering" ],
+    "highSchoolDefinition": "The process where solar panels turn sunlight directly into electricity using special materials like silicon.",
+    "highSchoolAnalogy": "Think of photons from the sun like tiny billiard balls knocking electrons loose so they can flow as electric current.",
+    "professionalDefinition": "The generation of voltage and electric current in a semiconductor material upon exposure to light, driven by electron-hole pair excitation across a p-n junction.",
+    "technicalFormula": "V_{oc} = \\frac{n k T}{q} \\ln\\left(\\frac{I_L}{I_0} + 1\\right)",
+    "realWorldMetric": "Commercial silicon efficiency: 20%–24%"
+  },
+  {
+    "id": "levelized-cost-of-energy",
+    "term": "Levelized Cost of Energy",
+    "acronym": "LCOE",
+    "category": "Policy & Economics",
+    "tags": [ "cost", "economics", "finance", "mwh" ],
+    "relatedTermIds": [ "photovoltaic-effect", "grid-scale-battery", "capacity-factor" ],
+    "highSchoolDefinition": "The average cost to build and run a power plant over its entire lifetime, divided by all the electricity it produces.",
+    "highSchoolAnalogy": "Like calculating the true cost per kilometer of a car by adding the purchase price, gas, and repairs over 10 years.",
+    "professionalDefinition": "The net present value of the unit-cost of electricity over the lifetime of a generating asset, used to compare competing generation technologies on a $/MWh basis.",
+    "technicalFormula": "LCOE = \\frac{\\sum_{t=1}^{n} \\frac{I_t + M_t + F_t}{(1+r)^t}}{\\sum_{t=1}^{n} \\frac{E_t}{(1+r)^t}}",
+    "realWorldMetric": "Utility-scale solar: ~$24–$96/MWh"
+  },
+  {
+    "id": "grid-scale-battery",
+    "term": "Grid-Scale Battery Storage",
+    "acronym": "BESS",
+    "category": "Grid Storage",
+    "tags": [ "battery", "lithium", "storage", "grid" ],
+    "relatedTermIds": [ "levelized-cost-of-energy", "inverter", "capacity-factor" ],
+    "highSchoolDefinition": "Giant rechargeable battery systems that store extra solar or wind power for when the sun sets or the wind stops blowing.",
+    "highSchoolAnalogy": "A massive power bank for an entire city instead of just your phone.",
+    "professionalDefinition": "Utility-scale Battery Energy Storage Systems (BESS) providing frequency regulation, peak shaving, energy arbitrage, and firming of intermittent renewable generation.",
+    "technicalFormula": "\\eta_{rt} = \\frac{E_{discharge}}{E_{charge}} \\times 100\\%",
+    "realWorldMetric": "Round-trip efficiency: 85%–90%"
+  },
+  {
+    "id": "green-hydrogen",
+    "term": "Green Hydrogen",
+    "acronym": "GH2",
+    "category": "Hydrogen",
+    "tags": [ "hydrogen", "electrolysis", "fuel", "zero-carbon" ],
+    "relatedTermIds": [ "photovoltaic-effect", "capacity-factor" ],
+    "highSchoolDefinition": "Hydrogen fuel made by splitting water using electricity from renewable sources like solar and wind, creating zero carbon emissions.",
+    "highSchoolAnalogy": "Bottling up extra sunshine and wind power inside hydrogen gas so it can power factories, ships, or trucks later.",
+    "professionalDefinition": "Hydrogen produced via water electrolysis powered exclusively by renewable electricity, resulting in near-zero lifecycle greenhouse gas emissions.",
+    "technicalFormula": "2H_2O_{(l)} \\xrightarrow{\\text{electricity}} 2H_{2(g)} + O_{2(g)}",
+    "realWorldMetric": "Electrolyzer demand: ~50–55 kWh/kg H2"
+  },
+  {
+    "id": "capacity-factor",
+    "term": "Capacity Factor",
+    "acronym": "CF",
+    "category": "Wind",
+    "tags": [ "efficiency", "wind", "output", "utilization" ],
+    "relatedTermIds": [ "levelized-cost-of-energy", "grid-scale-battery", "green-hydrogen" ],
+    "highSchoolDefinition": "The percentage of time a power plant actually produces its maximum possible electricity over a year.",
+    "highSchoolAnalogy": "If a soccer player scores at top speed for 30 minutes of a 60-minute game, their capacity factor is 50%.",
+    "professionalDefinition": "The ratio of a power plant's actual electrical energy output over a given period to the theoretical maximum output if it operated continuously at nameplate capacity.",
+    "technicalFormula": "CF = \\frac{E_{actual}}{P_{nameplate} \\times 8760}",
+    "realWorldMetric": "Offshore wind: ~40%–55%"
+  },
+  {
+    "id": "inverter",
+    "term": "Power Inverter",
+    "acronym": "",
+    "category": "Solar",
+    "tags": [ "ac", "dc", "conversion", "electronics" ],
+    "relatedTermIds": [ "photovoltaic-effect", "net-metering", "grid-scale-battery" ],
+    "highSchoolDefinition": "A device that converts the direct current (DC) electricity from solar panels into alternating current (AC) electricity used in homes.",
+    "highSchoolAnalogy": "A translator that turns the language solar panels speak into the language your wall outlets understand.",
+    "professionalDefinition": "A power electronics device that converts DC input to synchronized AC output, often integrating Maximum Power Point Tracking (MPPT) and grid-forming capabilities.",
+    "technicalFormula": "P_{AC} = \\eta_{inv} \\cdot V_{DC} \\cdot I_{DC}",
+    "realWorldMetric": "Peak efficiency: 96%–98.5%"
+  },
+  {
+    "id": "net-metering",
+    "term": "Net Metering",
+    "acronym": "NEM",
+    "category": "Policy & Economics",
+    "tags": [ "billing", "rooftop", "grid", "credits" ],
+    "relatedTermIds": [ "photovoltaic-effect", "inverter" ],
+    "highSchoolDefinition": "A billing system that gives you credit on your electric bill when your rooftop solar panels send extra power back to the grid.",
+    "highSchoolAnalogy": "Like rolling your electric meter backward during sunny afternoons so you pay less at night.",
+    "professionalDefinition": "A utility billing mechanism crediting distributed energy resource (DER) owners for excess electricity exported to the distribution grid, offsetting retail consumption.",
+    "technicalFormula": "Bill_{net} = (E_{import} - E_{export}) \\times R_{retail}",
+    "realWorldMetric": "Typical offset: 60%–100% of bill"
+  }
+]

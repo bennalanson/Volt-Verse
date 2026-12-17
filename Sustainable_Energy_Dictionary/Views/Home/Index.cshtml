@@ -1,0 +1,438 @@
+﻿@{
+    ViewData["Title"] = "Volt & Verse — The Illuminated Sustainable Energy Lexicon";
+}
+
+<section class="vv-hero" id="vv-hero">
+    <div class="mb-2" style="color: var(--vv-bronze); letter-spacing: 0.24em; text-transform: uppercase; font-size: 0.85rem;">
+        Est. 2026 · Library of Sustainable Energy
+    </div>
+
+    <div class="vv-hero-lockup">
+        <svg class="vv-hero-crest" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="32" cy="32" r="29" stroke="currentColor" stroke-width="1.8" />
+            <circle cx="32" cy="32" r="23" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 3" opacity="0.6" />
+            <path d="M18 44C23 41 28 41 32 44C36 41 41 41 46 44V22C41 19 36 19 32 22C28 19 23 19 18 22V44Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M32 14L26 30H33L29 49L40 27H32.5L32 14Z" fill="#9C7A4C" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" />
+        </svg>
+        <h1 class="vv-hero-title">Volt <span class="vv-amp">&</span> Verse</h1>
+    </div>
+
+    <p class="vv-hero-tagline mb-1" style="color: var(--vv-rubric); letter-spacing: 0.14em; text-transform: uppercase; font-size: 0.88rem; font-weight: 700;">
+        The Illuminated Sustainable Energy Lexicon
+    </p>
+    <p class="vv-hero-sub" data-i18n="sub">
+        From first principles of sunlight to grid-scale physics—read clearly, explore connections, and test your mastery.
+    </p>
+
+    <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-3">
+        <div class="btn-group shadow-sm" role="group">
+            <input type="radio" class="btn-check" name="levelToggle" id="levelHighSchool" value="HighSchool" checked>
+            <label class="btn btn-outline-secondary px-4" for="levelHighSchool" data-i18n="hsMode">High School Clarity</label>
+            <input type="radio" class="btn-check" name="levelToggle" id="levelPro" value="Professional">
+            <label class="btn btn-outline-secondary px-4" for="levelPro" data-i18n="proMode">Professional Rigor</label>
+        </div>
+        <button type="button" class="vv-nav-btn fw-semibold" id="heroAtlasBtn" data-i18n="exploreAtlas">🗺 Explore Atlas Map</button>
+    </div>
+
+    <div class="vv-search-wrap" id="searchWrap">
+        <div class="input-group input-group-lg align-items-center flex-nowrap">
+            <input type="text" id="searchInput" class="form-control border-0 bg-transparent"
+                   placeholder="Search any concept or term..." autocomplete="off">
+
+            <div class="vv-dropdown">
+                <button type="button" id="hallDropdownBtn" class="vv-nav-btn border-0 bg-transparent fw-semibold">
+                    <span id="hallSelectedLabel" data-i18n="allHalls">All Halls</span> ▾
+                </button>
+                <div class="vv-dropdown-menu" id="hallDropdownMenu">
+                    <button type="button" class="vv-dropdown-item active" data-hall="">✦ All Halls</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Solar">☉ Solar</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Wind">𖣘 Wind</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Grid Storage">⚡ Grid Storage</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Hydrogen">H<sub>2</sub> Hydrogen</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Policy & Economics">§ Policy</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Geothermal">♨ Geothermal</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Hydro & Marine">≈ Hydro</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Nuclear & Fusion">⚛ Nuclear</button>
+                    <button type="button" class="vv-dropdown-item" data-hall="Grid Physics">Ω Grid Physics</button>
+                </div>
+            </div>
+            <input type="hidden" id="categoryFilter" value="">
+
+            <button class="btn btn-link px-2" style="color:var(--vv-sage)" id="voiceSearchBtn" type="button" title="Speak to Search">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                    <path d="M12 3v18M8 7v10M16 7v10M4 10v4M20 10v4" />
+                </svg>
+            </button>
+
+            <button class="btn btn-dark rounded-3 px-4" id="searchBtn" type="button" data-i18n="seek">Seek</button>
+        </div>
+    </div>
+
+    <div id="searchStatus" class="small text-muted mt-2"></div>
+
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+        <button class="vv-nav-btn tier-filter active" data-tier="all" data-i18n="allLevels">All Levels</button>
+        <button class="vv-nav-btn tier-filter" data-tier="Beginner">Beginner</button>
+        <button class="vv-nav-btn tier-filter" data-tier="Intermediate">Intermediate</button>
+        <button class="vv-nav-btn tier-filter" data-tier="Hard">Hard</button>
+        <button class="vv-nav-btn tier-filter" data-tier="Geek">Geek's Level</button>
+    </div>
+</section>
+
+<div class="container py-2">
+    <section id="searchResultsSection" class="mb-5 d-none">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="fw-bold mb-0" data-i18n="searchResults">Search Results</h2>
+            <button id="clearSearchBtn" class="vv-nav-btn" data-i18n="clearBtn">Clear & Return</button>
+        </div>
+        <div id="searchResultsGrid" class="row g-4"></div>
+    </section>
+
+    <section class="mb-5" id="dailySection">
+        <div class="row g-4 align-items-stretch">
+            <div class="col-lg-8">
+                <h2 class="fw-bold mb-3" data-i18n="daily">☉ Folio of the Day</h2>
+                <div id="dailyTopicCard" class="vv-card in-view h-100">Loading today's folio...</div>
+            </div>
+            <div class="col-lg-4">
+                <h2 class="fw-bold mb-3" data-i18n="chal">⚔ Daily Challenge</h2>
+                <div class="vv-card challenge-card in-view h-100 d-flex flex-column justify-content-between">
+                    <span class="vv-watermark">⚔</span>
+                    <div class="vv-card-body">
+                        <span class="badge bg-warning text-dark mb-2" id="dailyChallengeDateBadge">Daily Rotation</span>
+                        <h4 class="vv-card-title text-white mb-2" data-i18n="testTitle">Custom Mastery Trial</h4>
+                        <p class="small mb-3" style="color:#EAE4D8!important; opacity:0.88;" data-i18n="testDesc">
+                            Test only the topics you have actually read—choose your question count, auto-scaled timer, and review every answer.
+                        </p>
+                    </div>
+                    <button class="btn btn-outline-warning w-100 vv-card-body" id="launchQuizBtn" data-i18n="beginQuiz">Configure & Begin</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="mb-5" id="recsSection">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+            <h2 class="fw-bold mb-0" data-i18n="recs">✦ Recommended Folios</h2>
+            <span class="small text-muted" id="recsProfileHint" data-i18n="recsHint">Curated from your active profile trail</span>
+        </div>
+        <div id="recommendationsGrid" class="row g-4"></div>
+    </section>
+</div>
+
+<!-- Clamped Hand-Inked Medieval Cartography Atlas Modal -->
+<div class="modal fade" id="atlasModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content vv-modal-content">
+            <div class="modal-header vv-modal-header">
+                <h5 class="modal-title fw-bold mb-0" data-i18n="atlasTitle">🗺 Cartographia Energiae — Realm Atlas</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <div class="vv-atlas-controls">
+                        <button type="button" class="btn btn-sm btn-outline-light" id="atlasZoomOut" title="Zoom Out">−</button>
+                        <button type="button" class="btn btn-sm btn-outline-light" id="atlasZoomReset" title="Fit Map">Fit</button>
+                        <button type="button" class="btn btn-sm btn-outline-light" id="atlasZoomIn" title="Zoom In">+</button>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <p class="small text-muted mb-2" data-i18n="atlasHint">Drag to pan, scroll wheel or use + / − to zoom. Clamped cleanly to the map borders.</p>
+                <div class="vv-atlas-viewport mb-4" id="atlasViewport">
+                    <div class="vv-atlas-world" id="atlasWorld">
+                        <svg class="vv-atlas-svg" viewBox="0 0 1700 1020" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <radialGradient id="stainA" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#8A6E48" stop-opacity="0.24" />
+                                    <stop offset="100%" stop-color="#8A6E48" stop-opacity="0" />
+                                </radialGradient>
+                                <radialGradient id="stainB" cx="50%" cy="50%" r="50%">
+                                    <stop offset="0%" stop-color="#6B5133" stop-opacity="0.18" />
+                                    <stop offset="100%" stop-color="#6B5133" stop-opacity="0" />
+                                </radialGradient>
+                                <!-- Hand-inked mountain peak template inspired by woodcut sheet -->
+                                <g id="ink-peak" stroke="#1E1A15" stroke-linejoin="round" stroke-linecap="round">
+                                    <path d="M-46,18 L-28,6 L-12,-24 L-4,-34 L6,-20 L20,-4 L34,8 L46,18" fill="#E3D9C0" stroke-width="2" />
+                                    <!-- Shaded right slope with woodcut hatch strokes -->
+                                    <path d="M-4,-34 L6,-20 L20,-4 L34,8 L46,18 L6,18 L-4,-34 Z" fill="#1E1A15" opacity="0.16" stroke="none" />
+                                    <path d="M-4,-34 Q-2,-14 2,2 Q0,10 6,18" fill="none" stroke-width="1.6" />
+                                    <path d="M2,-18 L14,-6 M6,-10 L22,4 M10,-1 L28,12 M14,8 L34,17" stroke-width="1.2" opacity="0.8" />
+                                    <path d="M-12,-24 L-20,-8 M-20,-4 L-32,10 M-8,-14 L-16,4" stroke-width="1.1" opacity="0.55" />
+                                </g>
+                                <!-- Hand-inked pine/conifer tree -->
+                                <g id="ink-pine" stroke="#1E1A15" stroke-linejoin="round" stroke-linecap="round">
+                                    <path d="M0,-28 L-9,-10 L-4,-10 L-12,6 L-5,6 L-13,18 L13,18 L5,6 L12,6 L4,-10 L9,-10 Z" fill="#2E3F2F" stroke-width="1.2" />
+                                    <line x1="0" y1="18" x2="0" y2="25" stroke-width="1.8" />
+                                    <path d="M1,-24 L5,-12 M2,-8 L7,4 M2,8 L8,16" stroke="#141B14" stroke-width="1" />
+                                </g>
+                                <!-- Lush inked palm/coconut tree -->
+                                <g id="ink-palm" stroke="#1E1A15" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M0,26 Q-5,10 -2,-10" fill="none" stroke="#3D3122" stroke-width="3.2" />
+                                    <path d="M-2,-10 Q-16,-18 -26,-8 Q-14,-10 -2,-10 Z" fill="#355233" stroke-width="1.2" />
+                                    <path d="M-2,-10 Q-18,-4 -24,10 Q-12,2 -2,-10 Z" fill="#2D462B" stroke-width="1.2" />
+                                    <path d="M-2,-10 Q12,-22 24,-10 Q12,-12 -2,-10 Z" fill="#355233" stroke-width="1.2" />
+                                    <path d="M-2,-10 Q14,-4 22,8 Q10,0 -2,-10 Z" fill="#2D462B" stroke-width="1.2" />
+                                    <path d="M-2,-10 Q-2,-28 6,-30 Q4,-18 -2,-10 Z" fill="#3F603C" stroke-width="1.1" />
+                                    <circle cx="-4" cy="-7" r="2" fill="#4A3420" />
+                                    <circle cx="1" cy="-6" r="2" fill="#4A3420" />
+                                </g>
+                            </defs>
+
+                            <!-- Aged Border & Subtle Tea Stains -->
+                            <rect x="18" y="18" width="1664" height="984" fill="none" stroke="#2D261D" stroke-width="3.5" />
+                            <rect x="30" y="30" width="1640" height="960" fill="none" stroke="#7A6242" stroke-width="1.2" stroke-dasharray="10 6" />
+                            <circle cx="320" cy="260" r="230" fill="url(#stainA)" />
+                            <circle cx="1320" cy="760" r="260" fill="url(#stainB)" />
+                            <circle cx="880" cy="520" r="340" fill="url(#stainA)" />
+                            <circle cx="850" cy="510" r="390" fill="none" stroke="#5A4B38" stroke-width="0.9" stroke-dasharray="6 8" opacity="0.34" />
+
+                            <!-- Faint Cartographic Inscriptions -->
+                            <g fill="#5A4936" opacity="0.3" font-family="Georgia, serif" font-style="italic" font-size="14">
+                                <text x="108" y="118">Mare Solaris</text>
+                                <text x="1310" y="905">Terra Ignota</text>
+                                <text x="640" y="932">~ Sinus Ventorum ~</text>
+                                <text x="1085" y="156">Regnum Energiae</text>
+                            </g>
+
+                            <!-- SEPARATE Solar Isles Archipelago (3 sunlit islands + inked palms) -->
+                            <g stroke="#1E1A15" stroke-width="2.6" fill="#E3D9C0">
+                                <path d="M110,310 Q145,235 232,250 Q282,298 252,374 Q182,402 124,365 Z" />
+                                <path d="M268,242 Q308,210 356,238 Q372,286 322,316 Q272,302 268,242 Z" />
+                                <path d="M160,418 Q208,392 252,420 Q240,470 184,474 Q150,452 160,418 Z" />
+                            </g>
+                            <use href="#ink-palm" x="155" y="330" transform="scale(0.95) translate(8,14)" />
+                            <use href="#ink-palm" x="225" y="310" transform="scale(0.8) translate(56,74)" />
+                            <use href="#ink-palm" x="308" y="270" transform="scale(0.85) translate(52,44)" />
+                            <use href="#ink-palm" x="198" y="440" transform="scale(0.82) translate(42,96)" />
+
+                            <!-- Main Continent Landmass -->
+                            <path d="M410,230 Q570,120 820,160 T1190,145 Q1410,160 1470,340 Q1520,520 1390,690 Q1250,835 1010,830 Q790,860 590,775 Q410,810 345,650 Q310,460 410,230 Z"
+                                  fill="#E3D9C0" stroke="#1E1A15" stroke-width="3.2" />
+                            <path d="M398,225 Q565,112 820,150 T1192,135 Q1418,150 1480,335 Q1530,520 1400,696 Q1258,845 1010,840 Q790,870 588,785 Q402,820 335,656 Q300,460 398,225 Z"
+                                  fill="none" stroke="#2D261D" stroke-width="1.2" stroke-dasharray="3 6" opacity="0.58" />
+
+                            <!-- Winding Ink River -->
+                            <path d="M740,295 Q710,410 640,460 T560,650 T490,775" fill="none" stroke="#2D261D" stroke-width="7" opacity="0.45" />
+                            <path d="M740,295 Q710,410 640,460 T560,650 T490,775" fill="none" stroke="#E8E1CF" stroke-width="3.5" />
+
+                            <!-- Hand-Inked Mountain Ranges (NO pyramids) -->
+                            <use href="#ink-peak" x="640" y="270" />
+                            <use href="#ink-peak" x="725" y="262" transform="scale(1.22) translate(-130,-48)" />
+                            <use href="#ink-peak" x="815" y="278" transform="scale(0.95) translate(42,15)" />
+                            <use href="#ink-peak" x="595" y="295" transform="scale(0.75) translate(198,98)" />
+
+                            <!-- True Hand-Inked Sloped Volcanic Caldera (NO swimming pool) -->
+                            <g transform="translate(1195,685)" stroke="#1E1A15" stroke-linecap="round" stroke-linejoin="round">
+                                <!-- Broad volcanic cone slopes -->
+                                <path d="M-112,48 Q-78,10 -46,-36 L44,-36 Q78,10 112,48" fill="#D5C8AC" stroke-width="2.4" />
+                                <!-- Crater rim lip & dark hollow pit -->
+                                <ellipse cx="-1" cy="-36" rx="45" ry="12" fill="#231D16" stroke-width="2.2" />
+                                <path d="M-38,-36 Q0,-26 36,-36" fill="none" stroke="#6E5A44" stroke-width="1.2" />
+                                <!-- Woodcut cross-hatching on slopes -->
+                                <path d="M-76,34 L-44,-18 M-58,42 L-32,-16 M-38,44 L-20,-18 M-88,44 L-52,-12" stroke-width="1.2" opacity="0.65" />
+                                <path d="M40,-18 L72,34 M28,-16 L54,42 M18,-18 L38,44 M50,-12 L88,44" stroke-width="1.3" opacity="0.8" />
+                                <!-- Rising fumarole smoke plumes -->
+                                <path d="M-12,-46 Q-22,-66 -6,-82 Q8,-96 -4,-114" fill="none" stroke="#4D4032" stroke-width="1.7" opacity="0.58" />
+                                <path d="M12,-46 Q24,-64 14,-82 Q2,-94 12,-108" fill="none" stroke="#4D4032" stroke-width="1.4" opacity="0.45" />
+                            </g>
+
+                            <!-- Proportioned Medieval Citadel / Watchtowers (inspired by reference sheet) -->
+                            <g transform="translate(935,315)" stroke="#1E1A15" stroke-width="1.8" stroke-linejoin="round" fill="#EAE2CE">
+                                <!-- Left watchtower -->
+                                <rect x="0" y="18" width="24" height="54" />
+                                <path d="M-3,18 L12,-4 L27,18 Z" fill="#2B3A2E" />
+                                <line x1="12" y1="-4" x2="12" y2="-18" /><polygon points="12,-18 26,-13 12,-8" fill="#853A2B" stroke-width="1" />
+                                <rect x="9" y="28" width="6" height="9" fill="#1E1A15" />
+                                <rect x="9" y="46" width="6" height="9" fill="#1E1A15" />
+                                <!-- Central curtain wall & arched gate -->
+                                <rect x="24" y="34" width="54" height="38" fill="#DDD2B8" />
+                                <path d="M24,34 v-6 h8 v6 h8 v-6 h8 v6 h8 v-6 h8 v6 h8 v-6 h6 v6" fill="#DDD2B8" />
+                                <path d="M42,72 v-18 a9,9 0 0 1 18,0 v18 z" fill="#1E1A15" />
+                                <!-- Right keep tower -->
+                                <rect x="78" y="8" width="28" height="64" />
+                                <path d="M74,8 L92,-16 L110,8 Z" fill="#853A2B" />
+                                <line x1="92" y1="-16" x2="92" y2="-30" /><polygon points="92,-30 106,-25 92,-20" fill="#1D3A2D" stroke-width="1" />
+                                <rect x="89" y="20" width="6" height="10" fill="#1E1A15" />
+                                <rect x="89" y="38" width="6" height="10" fill="#1E1A15" />
+                            </g>
+
+                            <!-- Arched Secret Cave with Cliff Shading -->
+                            <g transform="translate(490,545)" stroke="#1E1A15" stroke-linejoin="round">
+                                <path d="M-38,16 L-18,-22 L8,-30 L32,-10 L40,16 Z" fill="#C9BD9F" stroke-width="2" />
+                                <path d="M-14,16 L-14,0 A14,14 0 0 1 14,0 L14,16 Z" fill="#1E1A15" />
+                                <path d="M12,-24 L26,-2 M-22,-14 L-30,12" stroke-width="1.2" opacity="0.7" />
+                            </g>
+
+                            <!-- Dense Hand-Inked Conifer Forests -->
+                            <use href="#ink-pine" x="425" y="470" />
+                            <use href="#ink-pine" x="448" y="484" />
+                            <use href="#ink-pine" x="470" y="468" />
+                            <use href="#ink-pine" x="625" y="415" />
+                            <use href="#ink-pine" x="650" y="428" />
+                            <use href="#ink-pine" x="676" y="410" />
+                            <use href="#ink-pine" x="1020" y="440" />
+                            <use href="#ink-pine" x="1046" y="452" />
+                            <use href="#ink-pine" x="1072" y="436" />
+                            <use href="#ink-pine" x="1265" y="365" />
+                            <use href="#ink-pine" x="1292" y="378" />
+                            <use href="#ink-pine" x="1316" y="360" />
+                            <use href="#ink-pine" x="720" y="685" />
+                            <use href="#ink-pine" x="748" y="698" />
+                            <use href="#ink-pine" x="774" y="680" />
+
+                            <!-- Inked Sea Waves -->
+                            <g fill="none" stroke="#3E352A" stroke-width="1.5" opacity="0.52" stroke-linecap="round">
+                                <path d="M90,170 q14,-10 28,0 t28,0 t28,0" />
+                                <path d="M120,205 q12,-8 24,0 t24,0" />
+                                <path d="M1380,820 q15,-10 30,0 t30,0 t30,0" />
+                                <path d="M210,840 q14,-9 28,0 t28,0" />
+                                <path d="M1490,390 q12,-8 24,0 t24,0" />
+                            </g>
+
+                            <!-- Sea Serpent & Galleon Ship -->
+                            <g transform="translate(880,585) scale(1.1)" stroke="#1E1A15" stroke-width="2" fill="none">
+                                <path d="M10,45 Q22,12 48,18 Q58,5 72,18 Q60,34 45,35 Q30,45 10,45 Z" fill="#C4B699" />
+                                <path d="M22,42 Q40,20 56,42 Q42,60 22,55 Z" fill="#C4B699" />
+                                <circle cx="48" cy="22" r="2" fill="#1E1A15" />
+                            </g>
+                            <g transform="translate(150,740)" stroke="#1E1A15" stroke-width="1.8" fill="#B59F7E">
+                                <path d="M0,25 L68,25 L54,44 L14,44 Z" /><line x1="34" y1="25" x2="34" y2="-22" />
+                                <path d="M34,-18 Q60,2 34,18 Z" fill="#F2ECE0" />
+                            </g>
+
+                            <!-- Dotted Trade Routes -->
+                            <path d="M250,310 Q500,260 760,265 T1270,320" fill="none" stroke="#853A2B" stroke-width="2.2" stroke-dasharray="8 6" />
+                            <path d="M250,310 Q380,550 480,620 T920,560 T1195,660" fill="none" stroke="#1D3A2D" stroke-width="2.2" stroke-dasharray="6 6" />
+
+                            <!-- Compass Rose with Clear "N" for North -->
+                            <g transform="translate(1500,150)">
+                                <circle cx="0" cy="0" r="60" fill="none" stroke="#1E1A15" stroke-width="1.8" />
+                                <circle cx="0" cy="0" r="46" fill="none" stroke="#7A6242" stroke-width="1" stroke-dasharray="3 3" />
+                                <polygon points="0,-72 10,-10 0,0 -10,-10" fill="#1D3A2D" />
+                                <polygon points="0,72 10,10 0,0 -10,10" fill="#9C7A4C" />
+                                <polygon points="-72,0 -10,-10 0,0 -10,10" fill="#9C7A4C" />
+                                <polygon points="72,0 10,-10 0,0 10,10" fill="#1D3A2D" />
+                                <text x="0" y="-82" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="22" fill="#1D3A2D">N</text>
+                            </g>
+                        </svg>
+
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Solar" style="left:16%; top:31%;">☉ Solar Isles</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Wind" style="left:45%; top:26%;">𖣘 Wind Highlands</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Nuclear & Fusion" style="left:75%; top:31%;">⚛ Nuclear Citadel</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Grid Storage" style="left:28%; top:61%;">⚡ Storage Vaults</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Hydrogen" style="left:54%; top:55%;">H<sub>2</sub> Hydrogen Bay</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Geothermal" style="left:71%; top:66%;">♨ Geothermal Caldera</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Hydro & Marine" style="left:36%; top:75%;">≈ River & Tide Gate</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Grid Physics" style="left:60%; top:38%;">Ω Grid Spire</button>
+                        <button type="button" class="vv-map-pin" data-atlas-hall="Policy & Economics" style="left:52%; top:77%;">§ Guild of Policy</button>
+                    </div>
+                </div>
+                <div id="atlasResultsHeader" class="fw-bold mb-2"></div>
+                <div id="atlasResultsGrid" class="row g-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Illuminated Medieval Manuscript Term Reader Modal -->
+<div class="modal fade" id="termModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content vv-modal-content">
+            <div class="modal-header vv-modal-header">
+                <div>
+                    <h4 class="modal-title fw-bold mb-0" id="modalTermTitle"></h4>
+                    <small id="modalTermMeta" class="opacity-75"></small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="speakBtn" class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1">
+                        <span data-i18n="readEntry">Read Entry</span>
+                    </button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <div class="vv-manuscript-frame" id="modalDefinitionPanel"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- History Profiles & Past Challenges Modal -->
+<div class="modal fade" id="historyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content vv-modal-content">
+            <div class="modal-header vv-modal-header">
+                <h5 class="modal-title fw-bold mb-0" data-i18n="historyTitle">📜 Reading History & Profiles</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="p-2 mb-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;">
+                    <div class="small fw-bold mb-1">Active History Profile (switches recommendations & quizzes):</div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <select id="historyProfileSelect" class="vv-select flex-grow-1"></select>
+                        <button type="button" class="vv-nav-btn py-1 px-2" id="newProfileBtn">+ New</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" id="deleteProfileBtn" title="Delete this profile">×</button>
+                    </div>
+                </div>
+                <div id="historyList"></div>
+            </div>
+            <div class="modal-footer justify-content-between flex-wrap gap-2" style="border-color: var(--vv-border);">
+                <div id="clearConfirmBar" class="d-none align-items-center gap-2">
+                    <span class="small text-danger fw-semibold" data-i18n="erasePrompt">Erase active profile?</span>
+                    <button class="btn btn-sm btn-danger" id="confirmClearYes" data-i18n="eraseYes">Yes, erase</button>
+                    <button class="btn btn-sm vv-nav-btn" id="confirmClearNo" data-i18n="cancel">Cancel</button>
+                </div>
+                <button class="btn btn-sm btn-outline-danger ms-auto" id="clearHistoryBtn" data-i18n="clearHistory">Clear Active Profile</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Timed Challenge Modal -->
+<div class="modal fade" id="quizModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content vv-modal-content">
+            <div class="modal-header vv-modal-header">
+                <h5 class="modal-title fw-bold mb-0" data-i18n="quizTitle">⚔ Mastery Challenge</h5>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="quizTimer" class="badge bg-warning text-dark fs-6 d-none">01:30</span>
+                    <button type="button" class="btn-close btn-close-white" id="quizCloseGuardBtn" aria-label="Close"></button>
+                </div>
+            </div>
+            <div class="modal-body p-4" id="quizBody"></div>
+            <div class="modal-footer justify-content-between" style="border-color: var(--vv-border);" id="quizFooter">
+                <span class="small text-muted" id="quizStatusNote">Select read topics to begin.</span>
+                <div class="d-flex gap-2">
+                    <button class="vv-nav-btn d-none" id="quizBackToSetupBtn">← New Setup</button>
+                    <button class="btn btn-dark" id="quizPrimaryBtn">Start Challenge</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Interactive 3D Flashcards Modal -->
+<div class="modal fade" id="flashcardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content vv-modal-content">
+            <div class="modal-header vv-modal-header">
+                <h5 class="modal-title fw-bold mb-0">🗂 Study Flashcards</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 text-center">
+                <div id="fcCounter" class="small text-muted mb-2">Card 1 of 1</div>
+                <div class="vv-fc-stage" id="fcStage">
+                    <div class="vv-fc-card" id="fcCard">
+                        <div class="vv-fc-face vv-fc-front" id="fcFront">Open a folio first to build flashcards.</div>
+                        <div class="vv-fc-face vv-fc-back" id="fcBack"></div>
+                    </div>
+                </div>
+                <div class="small text-muted mt-2 mb-3">Click card to flip</div>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="vv-nav-btn" id="fcPrevBtn">← Prev</button>
+                    <button type="button" class="vv-nav-btn" id="fcShuffleBtn">⇄ Shuffle</button>
+                    <button type="button" class="vv-nav-btn" id="fcNextBtn">Next →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

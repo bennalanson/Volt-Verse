@@ -1,0 +1,967 @@
+﻿document.addEventListener("DOMContentLoaded", () => {
+    let currentLevel = "HighSchool";
+    let currentTier = "all";
+    let currentLang = "en";
+    let currentTerm = null;
+    let allTerms = [];
+    let quizTimerInt = null;
+    let quizActive = false;
+    let quizSubmitted = false;
+    let quizCurrentQuestions = [];
+    let lastQuizLog = [];
+    let savedTermCache = new Map();
+    let atlasPan = { x: -120, y: -60, zoom: 1 };
+
+    const PROFILES_KEY = "vv_history_profiles_v1";
+    const ACTIVE_PROFILE_KEY = "vv_active_profile_id_v1";
+    const SETTINGS_KEY = "vv_settings_v3";
+    const trCache = new Map();
+
+    const on = (id, evt, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(evt, fn);
+    };
+
+    const formatMathText = (str) => (str || "")
+        .replace(/([A-Za-zηρΔβΩΦΣλ])_\{([^}]+)\}/g, "$1<sub>$2</sub>")
+        .replace(/([A-Za-zηρΔβΩΦΣλ])_([A-Za-z0-9]+)/g, "$1<sub>$2</sub>")
+        .replace(/([A-Za-z0-9\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
+        .replace(/([A-Za-z0-9\)])\^([0-9+\-]+)/g, "$1<sup>$2</sup>");
+
+    // --- Multi-Profile History Store (Switchable Histories + Algorithm) ---
+    function loadProfiles() {
+        try {
+            const p = JSON.parse(localStorage.getItem(PROFILES_KEY));
+            if (Array.isArray(p) && p.length) return p;
+        } catch { }
+        return [{ id: "default", name: `History 1 (${new Date().toLocaleDateString()})`, createdAt: new Date().toISOString(), history: [], quizzes: [] }];
+    }
+    function saveProfiles(profiles) {
+        localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+    }
+    function getActiveProfileId() {
+        const profiles = loadProfiles();
+        const stored = localStorage.getItem(ACTIVE_PROFILE_KEY);
+        if (stored && profiles.some(p => p.id === stored)) return stored;
+        localStorage.setItem(ACTIVE_PROFILE_KEY, profiles[0].id);
+        return profiles[0].id;
+    }
+    function getActiveProfile() {
+        const profiles = loadProfiles();
+        const id = getActiveProfileId();
+        return profiles.find(p => p.id === id) || profiles[0];
+    }
+    const getHistory = () => getActiveProfile().history || [];
+    const getQuizHistory = () => getActiveProfile().quizzes || [];
+    const saveHistory = (term, category) => {
+        const profiles = loadProfiles();
+        const id = getActiveProfileId();
+        const p = profiles.find(x => x.id === id) || profiles[0];
+        p.history = (p.history || []).filter(x => x.query !== term);
+        p.history.unshift({ query: term, category: category || "General", timestamp: new Date().toISOString() });
+        p.history = p.history.slice(0, 60);
+        saveProfiles(profiles);
+    };
+    const saveQuizHistory = (entry) => {
+        const profiles = loadProfiles();
+        const id = getActiveProfileId();
+        const p = profiles.find(x => x.id === id) || profiles[0];
+        p.quizzes = [entry, ...(p.quizzes || [])].slice(0, 30);
+        saveProfiles(profiles);
+    };
+
+    const EMBLEMS = {
+        "Solar": "☉", "Wind": "𖣘", "Grid Storage": "⚡", "Hydrogen": "H<sub>2</sub>",
+        "Policy & Economics": "§", "Geothermal": "♨", "Hydro & Marine": "≈",
+        "Nuclear & Fusion": "⚛", "Grid Physics": "Ω"
+    };
+    const TIERS = ["Beginner", "Intermediate", "Hard", "Geek"];
+    const getTier = (term) => term.tier || TIERS[((term.term || "").length + (term.category || "").length) % TIERS.length];
+
+    const TIER_LABELS = {
+        en: { Beginner: "Beginner", Intermediate: "Intermediate", Hard: "Hard", Geek: "Geek's Level" },
+        id: { Beginner: "Pemula", Intermediate: "Menengah", Hard: "Sulit", Geek: "Level Pakar" },
+        "zh-CN": { Beginner: "初级", Intermediate: "中级", Hard: "高级", Geek: "极客级" },
+        "zh-TW": { Beginner: "初級", Intermediate: "中級", Hard: "高級", Geek: "極客級" },
+        de: { Beginner: "Anfänger", Intermediate: "Fortgeschritten", Hard: "Schwer", Geek: "Experten-Stufe" },
+        fr: { Beginner: "Débutant", Intermediate: "Intermédiaire", Hard: "Difficile", Geek: "Niveau Expert" },
+        es: { Beginner: "Principiante", Intermediate: "Intermedio", Hard: "Difícil", Geek: "Nivel Experto" },
+        pt: { Beginner: "Iniciante", Intermediate: "Intermediário", Hard: "Difícil", Geek: "Nível Especialista" }
+    };
+    const getTierLabel = (tier) => (TIER_LABELS[currentLang] || TIER_LABELS.en)[tier] || tier;
+
+    const searchInput = document.getElementById("searchInput");
+    const searchWrap = document.getElementById("searchWrap");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const searchStatus = document.getElementById("searchStatus");
+    const searchResultsSection = document.getElementById("searchResultsSection");
+    const searchResultsGrid = document.getElementById("searchResultsGrid");
+    const dailyTopicCard = document.getElementById("dailyTopicCard");
+    const recommendationsGrid = document.getElementById("recommendationsGrid");
+    const header = document.getElementById("vv-header");
+    const footer = document.getElementById("vv-footer");
+    const scrollFill = document.getElementById("vv-scroll-fill");
+    const atlasViewport = document.getElementById("atlasViewport");
+    const atlasWorld = document.getElementById("atlasWorld");
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const dateBadge = document.getElementById("dailyChallengeDateBadge");
+    if (dateBadge) dateBadge.textContent = `Daily Trial · ${todayKey}`;
+
+    ["termModal", "historyModal", "quizModal", "settingsModal", "atlasModal", "flashcardModal"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.parentElement !== document.body) document.body.appendChild(el);
+    });
+    const mkModal = (id) => {
+        const el = document.getElementById(id);
+        return el && window.bootstrap ? new bootstrap.Modal(el) : { show() { }, hide() { } };
+    };
+    const termModal = mkModal("termModal");
+    const historyModal = mkModal("historyModal");
+    const quizModal = mkModal("quizModal");
+    const settingsModal = mkModal("settingsModal");
+    const atlasModal = mkModal("atlasModal");
+    const flashcardModal = mkModal("flashcardModal");
+
+    // --- Live Translation ---
+    async function translateText(text, targetLang = currentLang, sourceLang = "auto") {
+        if (!text || !text.trim()) return text;
+        if (targetLang === "en" && sourceLang === "en") return text;
+        const key = `${sourceLang}|${targetLang}|${text.trim()}`;
+        if (trCache.has(key)) return trCache.get(key);
+        try {
+            const res = await fetch("/api/translate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text, targetLang, sourceLang })
+            });
+            const data = await res.json();
+            const result = data.translated || text;
+            trCache.set(key, result);
+            return result;
+        } catch { return text; }
+    }
+
+    document.querySelectorAll("[data-i18n]").forEach(el => { el.dataset.origText = el.textContent.trim(); });
+    if (searchInput) searchInput.dataset.origPlaceholder = searchInput.placeholder;
+
+    async function translateAllUI() {
+        const nodes = Array.from(document.querySelectorAll("[data-i18n]"));
+        if (currentLang === "en") {
+            nodes.forEach(el => el.textContent = el.dataset.origText);
+            if (searchInput) searchInput.placeholder = searchInput.dataset.origPlaceholder;
+        } else {
+            if (searchInput) searchInput.placeholder = await translateText(searchInput.dataset.origPlaceholder, currentLang, "en");
+            await Promise.all(nodes.map(async el => { el.textContent = await translateText(el.dataset.origText, currentLang, "en"); }));
+        }
+        const atlasPins = Array.from(document.querySelectorAll(".vv-map-pin"));
+        for (const pin of atlasPins) {
+            if (!pin.dataset.origHtml) pin.dataset.origHtml = pin.innerHTML;
+            if (currentLang === "en") pin.innerHTML = pin.dataset.origHtml;
+            else pin.textContent = await translateText(pin.dataset.origHtml.replace(/<[^>]+>/g, ""), currentLang, "en");
+        }
+        document.querySelectorAll(".tier-filter").forEach(btn => {
+            const t = btn.dataset.tier;
+            if (t !== "all") btn.textContent = getTierLabel(t);
+        });
+    }
+
+    async function translateCardElements(container) {
+        if (!container) return;
+        const cards = Array.from(container.querySelectorAll(".vv-card[data-term-json]"));
+        await Promise.all(cards.map(async (card) => {
+            const term = JSON.parse(card.dataset.termJson);
+            const rawBody = currentLevel === "HighSchool" ? term.highSchoolDefinition : term.professionalDefinition;
+            const titleEl = card.querySelector(".vv-card-title");
+            const bodyEl = card.querySelector("p");
+            const badgeEl = card.querySelector(".tier-badge");
+            if (badgeEl) badgeEl.textContent = getTierLabel(getTier(term));
+            if (currentLang === "en") {
+                if (titleEl) titleEl.innerHTML = formatMathText(term.term);
+                if (bodyEl) bodyEl.innerHTML = formatMathText(rawBody);
+                return;
+            }
+            const [tTitle, tBody] = await Promise.all([
+                translateText(term.term, currentLang, "en"),
+                translateText(rawBody, currentLang, "en")
+            ]);
+            if (titleEl) titleEl.innerHTML = formatMathText(tTitle);
+            if (bodyEl) bodyEl.innerHTML = formatMathText(tBody);
+        }));
+    }
+
+    on("vv-lang", "change", async (e) => {
+        currentLang = e.target.value;
+        await translateAllUI();
+        await translateCardElements(document);
+        if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
+    });
+
+    // --- Settings ---
+    let settings = { fontSize: 17, lineHeight: 1.55, theme: "vellum", quizSeconds: 90, particles: true, motion: true, ornaments: true, highContrast: false, cleanFont: false };
+    try { settings = { ...settings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; } catch { }
+
+    function applySettings() {
+        document.documentElement.style.setProperty("--vv-base-size", `${settings.fontSize}px`);
+        document.documentElement.style.setProperty("--vv-line-height", settings.lineHeight);
+        const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = !!val; };
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt("fontSizeVal", `${settings.fontSize}px`); setTxt("lineHeightVal", settings.lineHeight);
+        setVal("setFontSize", settings.fontSize); setVal("setLineHeight", settings.lineHeight);
+        setVal("setTheme", settings.theme); setVal("setQuizSeconds", settings.quizSeconds);
+        setChk("setParticles", settings.particles); setChk("setMotion", settings.motion);
+        setChk("setOrnaments", settings.ornaments); setChk("setHighContrast", settings.highContrast); setChk("setCleanFont", settings.cleanFont);
+        document.body.classList.remove("theme-linen", "theme-archive", "no-motion", "no-ornaments", "high-contrast", "clean-font");
+        if (settings.theme === "linen") document.body.classList.add("theme-linen");
+        if (settings.theme === "archive") document.body.classList.add("theme-archive");
+        if (!settings.motion) document.body.classList.add("no-motion");
+        if (!settings.ornaments) document.body.classList.add("no-ornaments");
+        if (settings.highContrast) document.body.classList.add("high-contrast");
+        if (settings.cleanFont) document.body.classList.add("clean-font");
+        const pCanvas = document.getElementById("vv-particles");
+        if (pCanvas) pCanvas.style.display = settings.particles ? "block" : "none";
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    }
+    applySettings();
+
+    on("vv-open-settings", "click", () => settingsModal.show());
+    on("setFontSize", "input", e => { settings.fontSize = +e.target.value; applySettings(); });
+    on("setLineHeight", "input", e => { settings.lineHeight = +e.target.value; applySettings(); });
+    on("setTheme", "change", e => { settings.theme = e.target.value; applySettings(); });
+    on("setQuizSeconds", "change", e => { settings.quizSeconds = +e.target.value; applySettings(); });
+    on("setParticles", "change", e => { settings.particles = e.target.checked; applySettings(); });
+    on("setMotion", "change", e => { settings.motion = e.target.checked; applySettings(); });
+    on("setOrnaments", "change", e => { settings.ornaments = e.target.checked; applySettings(); });
+    on("setHighContrast", "change", e => { settings.highContrast = e.target.checked; applySettings(); });
+    on("setCleanFont", "change", e => { settings.cleanFont = e.target.checked; applySettings(); });
+    on("vv-reset-settings", "click", () => {
+        settings = { fontSize: 17, lineHeight: 1.55, theme: "vellum", quizSeconds: 90, particles: true, motion: true, ornaments: true, highContrast: false, cleanFont: false };
+        applySettings();
+    });
+
+    // --- Scroll Chrome ---
+    window.addEventListener("scroll", () => {
+        const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+        if (scrollFill) scrollFill.style.width = `${max > 0 ? Math.min(100, (y / max) * 100) : 0}%`;
+        header?.classList.toggle("visible", y > 20);
+        footer?.classList.toggle("visible", max > 40 && y >= max - 30);
+    });
+
+    const observer = new IntersectionObserver(entries => {
+        entries.forEach(e => { if (e.isIntersecting) e.target.classList.add("in-view"); });
+    }, { threshold: 0.05 });
+
+    // --- Floating Da Vinci Mechanical Canvas (Left + Right Margins) ---
+    const canvas = document.getElementById("vv-particles");
+    if (canvas) {
+        const ctx = canvas.getContext("2d");
+        let w, h, t = 0;
+        const resize = () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; };
+        resize(); window.addEventListener("resize", resize);
+
+        const SYMBOLS = ["Σ", "Ω", "η", "λ", "Δ", "Φ", "π", "H₂", "☉", "≈", "∫", "∇", "⚙", "✦", "°"];
+        const motes = Array.from({ length: 58 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            vy: Math.random() * 0.55 + 0.18,
+            drift: Math.random() * 0.7 - 0.35,
+            sym: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
+            size: Math.random() * 11 + 13,
+            alpha: Math.random() * 0.22 + 0.12, // More noticeable yet still seamless
+            kind: Math.random() > 0.28 ? "sym" : "dot"
+        }));
+
+        const ink = (a) => {
+            const isDark = document.body.classList.contains("theme-archive");
+            return isDark ? `rgba(201, 164, 107, ${a})` : `rgba(46, 39, 29, ${a})`;
+        };
+        const sageInk = (a) => {
+            const isDark = document.body.classList.contains("theme-archive");
+            return isDark ? `rgba(157, 196, 169, ${a})` : `rgba(29, 58, 45, ${a})`;
+        };
+
+        // 1. Compass Rose (Left Upper)
+        const drawCompassRose = (cx, cy, r, angle) => {
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+            ctx.strokeStyle = sageInk(0.22); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2); ctx.stroke();
+            for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2, len = i % 2 === 0 ? r * 1.18 : r * 0.82;
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len); ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        // 2. Archimedes Water Screw (Left Lower)
+        const drawArchimedesScrew = (cx, cy, len, tilt, phase) => {
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
+            ctx.strokeStyle = ink(0.2); ctx.lineWidth = 1.3;
+            ctx.strokeRect(-len / 2, -13, len, 26);
+            ctx.beginPath();
+            for (let x = -len / 2; x <= len / 2; x += 2) {
+                const y = Math.sin((x * 0.14) - phase) * 12;
+                if (x === -len / 2) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            // Hand crank on top end
+            ctx.beginPath(); ctx.moveTo(len / 2, 0); ctx.lineTo(len / 2 + 16, 0); ctx.lineTo(len / 2 + 16, -14); ctx.stroke();
+            ctx.restore();
+        };
+
+        // 3. Interlocking Da Vinci Gears (Right Upper)
+        const drawGear = (cx, cy, r, teeth, angle, colorFn = ink) => {
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+            ctx.strokeStyle = colorFn(0.21); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.stroke();
+            for (let i = 0; i < teeth; i++) {
+                const a = (i / teeth) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                ctx.lineTo(Math.cos(a) * (r + 9), Math.sin(a) * (r + 9));
+                ctx.stroke();
+            }
+            for (let s = 0; s < 4; s++) {
+                const a = (s / 4) * Math.PI * 2;
+                ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42);
+                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        // 4. Wooden Paddle Waterwheel (Right Middle)
+        const drawWaterwheel = (cx, cy, r, angle) => {
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
+            ctx.strokeStyle = sageInk(0.21); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.stroke();
+            for (let i = 0; i < 12; i++) {
+                const a = (i / 12) * Math.PI * 2;
+                ctx.beginPath();
+                ctx.moveTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82);
+                ctx.lineTo(Math.cos(a) * (r + 12), Math.sin(a) * (r + 12));
+                ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        // 5. Renaissance Windmill (Right Lower)
+        const drawWindmill = (cx, cy, scale, angle) => {
+            ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
+            ctx.strokeStyle = ink(0.2); ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.moveTo(-14, 58); ctx.lineTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(14, 58); ctx.stroke();
+            ctx.rotate(angle);
+            for (let i = 0; i < 4; i++) {
+                ctx.rotate(Math.PI / 2);
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -48); ctx.lineTo(10, -40); ctx.lineTo(0, -8); ctx.stroke();
+            }
+            ctx.restore();
+        };
+
+        (function animate() {
+            if (settings.particles) {
+                t += 0.008;
+                ctx.clearRect(0, 0, w, h);
+                const s = w < 768 ? 0.62 : 1;
+
+                // Left Side Sketches
+                drawCompassRose(w * 0.09, h * 0.28 + Math.sin(t) * 14, 62 * s, t * 0.08);
+                drawArchimedesScrew(w * 0.1, h * 0.72 + Math.cos(t * 0.9) * 12, 118 * s, -0.58, t * 2.4);
+
+                // Right Side Sketches (restored & expanded!)
+                drawGear(w * 0.9, h * 0.24 + Math.cos(t * 0.85) * 12, 46 * s, 14, -t * 0.28, ink);
+                drawGear(w * 0.9 - 68 * s, h * 0.24 + 48 * s + Math.cos(t * 0.85) * 12, 26 * s, 9, t * 0.44, sageInk);
+                drawWaterwheel(w * 0.91, h * 0.54 + Math.sin(t * 0.75) * 13, 44 * s, t * 0.22);
+                drawWindmill(w * 0.89, h * 0.8 + Math.sin(t * 1.1) * 10, 0.95 * s, t * 0.36);
+
+                // More Noticeable Seamlessly Blended Floating Particles
+                ctx.textAlign = "center";
+                motes.forEach(m => {
+                    m.y -= m.vy;
+                    m.x += Math.sin(t + m.y * 0.01) * 0.32 + m.drift * 0.12;
+                    if (m.y < -30) { m.y = h + 25; m.x = Math.random() * w; }
+                    if (m.kind === "dot") {
+                        ctx.fillStyle = ink(m.alpha * 0.75);
+                        ctx.beginPath(); ctx.arc(m.x, m.y, 1.8, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.fillStyle = ink(m.alpha);
+                        ctx.font = `${m.size}px 'Cormorant Garamond', serif`;
+                        ctx.fillText(m.sym, m.x, m.y);
+                    }
+                });
+            }
+            requestAnimationFrame(animate);
+        })();
+    }
+
+    // --- Clamped Atlas Drag + Zoom ---
+    function applyAtlasTransform() {
+        if (!atlasViewport || !atlasWorld) return;
+        const vw = atlasViewport.clientWidth || 800, vh = atlasViewport.clientHeight || 460;
+        const minZoom = Math.max(vw / 1700, vh / 1020);
+        atlasPan.zoom = Math.max(minZoom, Math.min(1.85, atlasPan.zoom));
+        atlasPan.x = Math.max(Math.min(0, vw - 1700 * atlasPan.zoom), Math.min(0, atlasPan.x));
+        atlasPan.y = Math.max(Math.min(0, vh - 1020 * atlasPan.zoom), Math.min(0, atlasPan.y));
+        atlasWorld.style.transform = `translate3d(${atlasPan.x}px, ${atlasPan.y}px, 0) scale(${atlasPan.zoom})`;
+        const rBtn = document.getElementById("atlasZoomReset");
+        if (rBtn) rBtn.textContent = `${Math.round(atlasPan.zoom * 100)}%`;
+    }
+    const setZoom = (delta) => { atlasPan.zoom += delta; applyAtlasTransform(); };
+    on("atlasZoomIn", "click", () => setZoom(0.18));
+    on("atlasZoomOut", "click", () => setZoom(-0.18));
+    on("atlasZoomReset", "click", () => {
+        if (!atlasViewport) return;
+        const vw = atlasViewport.clientWidth || 800, vh = atlasViewport.clientHeight || 460;
+        atlasPan.zoom = Math.max(vw / 1700, vh / 1020);
+        atlasPan.x = (vw - 1700 * atlasPan.zoom) / 2;
+        atlasPan.y = (vh - 1020 * atlasPan.zoom) / 2;
+        applyAtlasTransform();
+    });
+    if (atlasViewport) {
+        atlasViewport.addEventListener("wheel", e => { e.preventDefault(); setZoom(e.deltaY < 0 ? 0.1 : -0.1); }, { passive: false });
+        let isDragging = false, startX = 0, startY = 0;
+        const startDrag = (cx, cy) => { isDragging = true; startX = cx - atlasPan.x; startY = cy - atlasPan.y; };
+        const moveDrag = (cx, cy) => { if (!isDragging) return; atlasPan.x = cx - startX; atlasPan.y = cy - startY; applyAtlasTransform(); };
+        atlasViewport.addEventListener("mousedown", e => { if (!e.target.closest(".vv-map-pin")) startDrag(e.clientX, e.clientY); });
+        window.addEventListener("mousemove", e => moveDrag(e.clientX, e.clientY));
+        window.addEventListener("mouseup", () => isDragging = false);
+        atlasViewport.addEventListener("touchstart", e => { if (!e.target.closest(".vv-map-pin")) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        atlasViewport.addEventListener("touchmove", e => moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+        atlasViewport.addEventListener("touchend", () => isDragging = false);
+    }
+    on("atlasModal", "shown.bs.modal", applyAtlasTransform);
+    on("vv-open-atlas", "click", () => atlasModal.show());
+    on("heroAtlasBtn", "click", () => atlasModal.show());
+
+    document.querySelectorAll(".vv-map-pin").forEach(pin => {
+        pin.addEventListener("click", async () => {
+            document.querySelectorAll(".vv-map-pin").forEach(p => p.classList.remove("active"));
+            pin.classList.add("active");
+            const res = await fetch(`/api/dictionary/search?${new URLSearchParams({ q: "", category: pin.dataset.atlasHall })}`);
+            const data = await res.json();
+            const hdr = document.getElementById("atlasResultsHeader");
+            if (hdr) hdr.textContent = `${pin.textContent} (${data.length} folios)`;
+            const grid = document.getElementById("atlasResultsGrid");
+            if (grid) { renderGrid(grid, data, true, true); await translateCardElements(grid); }
+        });
+    });
+
+    // --- History Modal & Profile Switching (Recalculates Recommendations!) ---
+    function renderHistoryModal() {
+        const profiles = loadProfiles();
+        const activeId = getActiveProfileId();
+        const selectEl = document.getElementById("historyProfileSelect");
+        if (selectEl) {
+            selectEl.innerHTML = profiles.map(p => `<option value="${p.id}" ${p.id === activeId ? "selected" : ""}>${p.name} (${(p.history || []).length} folios, ${(p.quizzes || []).length} quizzes)</option>`).join("");
+        }
+
+        const list = getHistory();
+        const qList = getQuizHistory();
+        const container = document.getElementById("historyList");
+        if (!container) return;
+
+        const readingHtml = list.length
+            ? list.map((h, i) => `<div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
+                <div><strong>${formatMathText(h.query)}</strong><div class="small text-muted">${h.category} · ${new Date(h.timestamp).toLocaleString()}</div></div>
+                <div class="d-flex gap-1">
+                    <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal')).hide();">Open</button>
+                    <button class="btn btn-sm btn-outline-danger py-1 px-2 del-hist-btn" data-idx="${i}" title="Remove item">×</button>
+                </div>
+              </div>`).join("")
+            : `<p class="text-muted small py-2 mb-0">No reading trail in this profile yet.</p>`;
+
+        const challengeHtml = qList.length
+            ? qList.map((q, i) => `<div class="p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><strong>Score: ${q.score}/${q.total}</strong><div class="small text-muted">${new Date(q.date).toLocaleString()}</div></div>
+                    <div class="d-flex gap-1">
+                        <button class="vv-nav-btn py-1 px-2 toggle-qrev-btn" data-idx="${i}">Review</button>
+                        <button class="btn btn-sm btn-outline-danger py-1 px-2 del-qhist-btn" data-idx="${i}" title="Delete challenge">×</button>
+                    </div>
+                </div>
+                <div class="small mt-2 d-none qrev-panel" id="qrev-${i}">
+                    ${q.items.map((it, k) => `<div class="border-top pt-1 mt-1"><strong>Q${k + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.prompt}<br><span class="text-muted">Yours: ${it.chosen} · Key: ${it.answer}</span></div>`).join("")}
+                </div>
+              </div>`).join("")
+            : `<p class="text-muted small py-2 mb-0">No completed challenges in this profile yet.</p>`;
+
+        container.innerHTML = `<h6 class="fw-bold mb-2">Reading Trail</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">Challenges & Reviews</h6>${challengeHtml}`;
+
+        container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = () => {
+            if (!confirm("Remove this entry from this profile?")) return;
+            const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
+            if (p) { p.history.splice(+btn.dataset.idx, 1); saveProfiles(profs); loadRecs(); renderHistoryModal(); }
+        });
+        container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = () => {
+            if (!confirm("Delete this challenge record and its review?")) return;
+            const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
+            if (p) { p.quizzes.splice(+btn.dataset.idx, 1); saveProfiles(profs); renderHistoryModal(); }
+        });
+        container.querySelectorAll(".toggle-qrev-btn").forEach(btn => btn.onclick = () => {
+            document.getElementById(`qrev-${btn.dataset.idx}`)?.classList.toggle("d-none");
+        });
+    }
+
+    on("vv-open-history", "click", () => {
+        document.getElementById("clearConfirmBar")?.classList.add("d-none");
+        document.getElementById("clearHistoryBtn")?.classList.remove("d-none");
+        renderHistoryModal();
+        historyModal.show();
+    });
+    on("historyProfileSelect", "change", (e) => {
+        localStorage.setItem(ACTIVE_PROFILE_KEY, e.target.value);
+        renderHistoryModal();
+        loadRecs(); // Immediately re-runs recommendation algorithm for this profile!
+    });
+    on("newProfileBtn", "click", () => {
+        const profiles = loadProfiles();
+        const name = prompt("Name this new history profile:", `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`);
+        if (!name) return;
+        const id = `p_${Date.now()}`;
+        profiles.push({ id, name: name.trim(), createdAt: new Date().toISOString(), history: [], quizzes: [] });
+        saveProfiles(profiles);
+        localStorage.setItem(ACTIVE_PROFILE_KEY, id);
+        renderHistoryModal();
+        loadRecs();
+    });
+    on("deleteProfileBtn", "click", () => {
+        const profiles = loadProfiles();
+        if (profiles.length <= 1) { alert("You must keep at least one history profile."); return; }
+        const activeId = getActiveProfileId();
+        const p = profiles.find(x => x.id === activeId);
+        if (!confirm(`Permanently delete "${p?.name}" and all its history & quizzes?`)) return;
+        const next = profiles.filter(x => x.id !== activeId);
+        saveProfiles(next);
+        localStorage.setItem(ACTIVE_PROFILE_KEY, next[0].id);
+        renderHistoryModal();
+        loadRecs();
+    });
+
+    const clearConfirmBar = document.getElementById("clearConfirmBar");
+    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
+    on("clearHistoryBtn", "click", () => { clearHistoryBtn?.classList.add("d-none"); clearConfirmBar?.classList.remove("d-none"); clearConfirmBar?.classList.add("d-flex"); });
+    on("confirmClearNo", "click", () => { clearConfirmBar?.classList.add("d-none"); clearHistoryBtn?.classList.remove("d-none"); });
+    on("confirmClearYes", "click", () => {
+        const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
+        if (p) { p.history = []; p.quizzes = []; saveProfiles(profs); }
+        loadRecs();
+        historyModal.hide();
+    });
+
+    // --- Custom Hall Dropdown ---
+    const hallBtn = document.getElementById("hallDropdownBtn");
+    const hallMenu = document.getElementById("hallDropdownMenu");
+    hallBtn?.addEventListener("click", e => { e.stopPropagation(); hallMenu?.classList.toggle("open"); });
+    document.addEventListener("click", () => hallMenu?.classList.remove("open"));
+    document.querySelectorAll(".vv-dropdown-item").forEach(item => {
+        item.addEventListener("click", () => {
+            document.querySelectorAll(".vv-dropdown-item").forEach(i => i.classList.remove("active"));
+            item.classList.add("active");
+            if (categoryFilter) categoryFilter.value = item.dataset.hall;
+            const lbl = document.getElementById("hallSelectedLabel");
+            if (lbl) lbl.textContent = item.dataset.hall || "All Halls";
+            hallMenu?.classList.remove("open");
+            performSearch();
+        });
+    });
+
+    // --- Cards, Daily & Recommendations (tied to active profile) ---
+    const cardHtml = (term, featured = false) => {
+        const emblem = EMBLEMS[term.category] || "✦", tier = getTier(term);
+        const body = currentLevel === "HighSchool" ? term.highSchoolDefinition : term.professionalDefinition;
+        return `<span class="vv-watermark" aria-hidden="true">${emblem}</span>
+            <div class="vv-card-body">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <h5 class="vv-card-title">${formatMathText(term.term)}</h5>
+                    <span class="tier-badge tier-${tier.toLowerCase()}">${getTierLabel(tier)}</span>
+                </div>
+                <p class="small mb-2">${formatMathText(body)}</p>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="badge bg-light border">${term.category}</span>
+                    ${featured && term.realWorldMetric ? `<span class="badge bg-dark">${formatMathText(term.realWorldMetric)}</span>` : ""}
+                </div>
+            </div>`;
+    };
+
+    function renderGrid(container, terms, skipTierFilter = false, fromAtlas = false) {
+        if (!container) return;
+        container.innerHTML = "";
+        const filtered = (skipTierFilter || currentTier === "all") ? terms : terms.filter(t => getTier(t) === currentTier);
+        if (!filtered.length) { container.innerHTML = `<div class="col-12"><p class="text-muted">No folios match this filter.</p></div>`; return; }
+        filtered.forEach((t, i) => {
+            const col = document.createElement("div"); col.className = "col-md-6 col-lg-4";
+            const card = document.createElement("div"); card.className = "vv-card h-100";
+            card.dataset.termJson = JSON.stringify(t); card.innerHTML = cardHtml(t);
+            card.onclick = () => { if (fromAtlas) { atlasModal.hide(); setTimeout(() => openTerm(t), 180); } else openTerm(t); };
+            col.appendChild(card); container.appendChild(col);
+            setTimeout(() => observer.observe(card), settings.motion ? i * 35 : 0);
+        });
+    }
+
+    async function loadDaily() {
+        if (!dailyTopicCard) return;
+        try {
+            const res = await fetch("/api/dictionary/daily"); const term = await res.json();
+            savedTermCache.set(term.term, term);
+            dailyTopicCard.innerHTML = cardHtml(term, true);
+            dailyTopicCard.dataset.termJson = JSON.stringify(term);
+            dailyTopicCard.onclick = () => openTerm(term);
+            await translateCardElements(dailyTopicCard.parentElement);
+        } catch (err) {
+            dailyTopicCard.innerHTML = `<p class="text-danger mb-0">Could not load today's folio. Please refresh.</p>`;
+            console.error("loadDaily failed:", err);
+        }
+    }
+
+    async function loadRecs() {
+        if (!recommendationsGrid) return;
+        const hint = document.getElementById("recsProfileHint");
+        if (hint) hint.textContent = `Algorithm active for: ${getActiveProfile().name}`;
+        try {
+            const [recRes, poolRes] = await Promise.all([
+                fetch("/api/dictionary/recommend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(getHistory()) }),
+                fetch("/api/dictionary/search?q=")
+            ]);
+            const recs = await recRes.json(), pool = await poolRes.json();
+            const picked = [];
+            const addUnique = (item) => { if (item && !picked.some(p => p.id === item.id) && picked.length < 6) picked.push(item); };
+            addUnique(recs.find(t => getTier(t) === "Hard") || pool.find(t => getTier(t) === "Hard"));
+            addUnique(recs.find(t => getTier(t) === "Geek") || pool.find(t => getTier(t) === "Geek"));
+            recs.forEach(addUnique); pool.forEach(addUnique);
+            allTerms = picked;
+            picked.forEach(t => savedTermCache.set(t.term, t));
+            renderGrid(recommendationsGrid, allTerms);
+            await translateCardElements(recommendationsGrid);
+        } catch (err) {
+            recommendationsGrid.innerHTML = `<div class="col-12"><p class="text-danger">Could not load recommended folios.</p></div>`;
+            console.error("loadRecs failed:", err);
+        }
+    }
+
+    async function performSearch() {
+        if (!searchInput) return;
+        const raw = searchInput.value.trim(), category = categoryFilter?.value || "";
+        if (!raw && !category) { searchResultsSection?.classList.add("d-none"); if (searchStatus) searchStatus.textContent = ""; return; }
+        if (searchStatus) searchStatus.textContent = "Searching...";
+        let englishQuery = raw;
+        if (raw) { const d = await translateText(raw, "en", "auto"); if (d) englishQuery = d; }
+        const res = await fetch(`/api/dictionary/search?${new URLSearchParams({ q: englishQuery, category })}`);
+        const data = await res.json();
+        data.forEach(t => savedTermCache.set(t.term, t));
+        searchResultsSection?.classList.remove("d-none");
+        const note = raw && englishQuery.toLowerCase() !== raw.toLowerCase() ? `Auto-translated "${raw}" → "${englishQuery}" · ` : "";
+        if (searchStatus) searchStatus.textContent = `${note}Found ${data.length} folio(s).`;
+        renderGrid(searchResultsGrid, data);
+        await translateCardElements(searchResultsGrid);
+        if (data.length && raw) { saveHistory(raw, data[0].category); loadRecs(); }
+    }
+
+    searchInput?.addEventListener("input", () => {
+        searchWrap?.classList.add("glow");
+        clearTimeout(searchInput._glowT); searchInput._glowT = setTimeout(() => searchWrap?.classList.remove("glow"), 650);
+        clearTimeout(searchInput._deb); searchInput._deb = setTimeout(performSearch, 300);
+    });
+    on("searchBtn", "click", performSearch);
+    on("clearSearchBtn", "click", () => {
+        if (searchInput) searchInput.value = "";
+        if (categoryFilter) categoryFilter.value = "";
+        const lbl = document.getElementById("hallSelectedLabel");
+        if (lbl) lbl.textContent = "All Halls";
+        performSearch();
+    });
+    document.querySelectorAll(".tier-filter").forEach(btn => btn.addEventListener("click", () => {
+        document.querySelectorAll(".tier-filter").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active"); currentTier = btn.dataset.tier;
+        if ((searchInput?.value || "").trim() || categoryFilter?.value) performSearch();
+        else renderGrid(recommendationsGrid, allTerms);
+    }));
+
+    document.querySelectorAll('input[name="levelToggle"]').forEach(r => r.addEventListener("change", async e => {
+        currentLevel = e.target.value;
+        document.querySelectorAll(".vv-card[data-term-json]").forEach(c => {
+            c.innerHTML = cardHtml(JSON.parse(c.dataset.termJson), c.id === "dailyTopicCard");
+        });
+        await translateCardElements(document);
+        if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) renderModalBody(currentTerm);
+    }));
+
+    // --- Term Reader Modal ---
+    async function openTerm(term) {
+        currentTerm = term;
+        savedTermCache.set(term.term, term);
+        saveHistory(term.term, term.category);
+        loadRecs();
+        const title = currentLang === "en" ? term.term : await translateText(term.term, currentLang, "en");
+        const mTitle = document.getElementById("modalTermTitle");
+        const mMeta = document.getElementById("modalTermMeta");
+        if (mTitle) mTitle.innerHTML = formatMathText(title) + (term.acronym ? ` (${term.acronym})` : "");
+        if (mMeta) mMeta.textContent = `${term.category} · ${getTierLabel(getTier(term))} · ${(term.tags || []).join(", ")}`;
+        renderModalBody(term);
+        termModal.show();
+
+        if (currentLang !== "en") {
+            const nodes = document.querySelectorAll("#modalDefinitionPanel [data-tr]");
+            await Promise.all(Array.from(nodes).map(async el => {
+                el.innerHTML = formatMathText(await translateText(el.textContent, currentLang, "en"));
+            }));
+        }
+    }
+
+    function renderModalBody(term) {
+        const panel = document.getElementById("modalDefinitionPanel");
+        if (!panel) return;
+        const symbols = (term.formulaSymbols || []).map(s => `<div class="vv-var-chip" data-tr>${formatMathText(s)}</div>`).join("");
+        const relLinks = (term.relatedTermIds || []).map(id => {
+            const label = id.replace(/-/g, " ");
+            return `<button type="button" class="vv-map-pill" onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('termModal')).hide();">${label}</button>`;
+        }).join("");
+        const isPro = currentLevel === "Professional";
+        const q2Text = isPro ? `In ${term.category} engineering, reducing parasitic losses directly ______ dispatchable net efficiency.` : `Lowering energy waste inside a ${term.category} system ______ overall useful output.`;
+        const q3Text = isPro ? `Name a technical constraint or real-world deployment metric relevant to ${term.term}.` : `Where is ${term.term} used in the real world today?`;
+
+        panel.innerHTML = `
+            <nav class="vv-minimap" aria-label="Section Minimap">
+                <a class="vv-map-pill" href="#sec-overview" data-tr>I. Guided Explanation</a>
+                <a class="vv-map-pill" href="#sec-formula" data-tr>II. Formula & Scope</a>
+                <a class="vv-map-pill" href="#sec-deepdive" data-tr>III. In-Depth Analysis</a>
+                <a class="vv-map-pill" href="#sec-challenge" data-tr>IV. ${isPro ? "Professional" : "High School"} Check</a>
+                <a class="vv-map-pill" href="#sec-related" data-tr>V. Connected Folios</a>
+            </nav>
+            <div id="sec-overview" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>I. Deep Guided Explanation (${isPro ? "Engineering Scope" : "Clear Intuition"})</h5>
+                <p class="vv-drop-cap mb-2" data-tr>${formatMathText(isPro ? term.professionalDefinition : term.highSchoolDefinition)}</p>
+                <p class="mb-2"><strong data-tr>Everyday Analogy:</strong> <span data-tr>${formatMathText(term.highSchoolAnalogy || "")}</span></p>
+                <p class="mb-2"><strong data-tr>Real-Life Application Today:</strong> <span data-tr>${formatMathText(term.realLifeApplication || "")}</span></p>
+                <p class="mb-0 text-muted small"><strong data-tr>Field Benchmark:</strong> <span data-tr>${formatMathText(term.realWorldMetric || "")}</span></p>
+            </div>
+            <div id="sec-formula" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>II. Quantitative Relation & When to Use It</h5>
+                ${term.technicalFormula ? `<div class="fs-4 text-center my-2">$$${term.technicalFormula}$$</div>` : ""}
+                <p class="small mb-2" data-tr>${formatMathText(term.formulaPurpose || "")}</p>
+                <div class="vv-formula-legend">${symbols}</div>
+            </div>
+            <div id="sec-deepdive" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>III. In-Depth Analysis & Engineering Context</h5>
+                <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade ${term.category} architectures via materials optimization and grid-code standardization.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
+                <p class="mb-2"><strong data-tr>Step-by-Step Mechanism:</strong> <span data-tr>${isPro ? `Primary energy capture feeds conditioning and control layers; thermal, aerodynamic, or electrochemical losses are minimized to preserve capacity factor.` : `First it captures natural energy, then converts it into usable electricity or heat, and finally delivers it safely to homes and businesses.`}</span></p>
+                <p class="mb-0"><strong data-tr>Key Trade-offs:</strong> <span data-tr>${isPro ? `CAPEX, siting bottlenecks, intermittency compensation, and lifecycle degradation must be weighed against LCOE and avoided carbon intensity.` : `It balances upfront building costs, weather or location limits, and maintenance—while keeping pollution near zero.`}</span></p>
+            </div>
+            <div id="sec-challenge" class="vv-section-block">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. Three-Stage Mastery Check</h5>
+                    <button type="button" class="vv-nav-btn py-0 px-2" id="retryCardQuiz" data-tr>↻ Retry</button>
+                </div>
+                <div class="mb-3">
+                    <p class="small fw-semibold mb-1" data-tr>A. Multiple Choice: Which energy hall houses ${term.term}?</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="vv-nav-btn" onclick="this.parentElement.nextElementSibling.innerHTML='<span class=text-success>✓ Correct — ${term.category}.</span>'">${term.category}</button>
+                        <button type="button" class="vv-nav-btn" onclick="this.parentElement.nextElementSibling.innerHTML='<span class=text-danger>Not quite — check the folio header hall.</span>'">Fossil Peaking</button>
+                    </div>
+                    <div class="small mt-1 quiz-res"></div>
+                </div>
+                <div class="mb-3">
+                    <p class="small fw-semibold mb-1" data-tr>B. Fill in the Blank: ${q2Text}</p>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" placeholder="e.g., increases"><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
+                    <div class="small mt-1 quiz-res" id="fillFeedback"></div>
+                </div>
+                <div>
+                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer: ${q3Text}</p>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
+                    <div class="small mt-1 quiz-res" id="shortFeedback"></div>
+                </div>
+            </div>
+            <div id="sec-related" class="vv-section-block mb-0">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>V. Connected Folios</h5>
+                <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted">Explore via Search.</span>'}</div>
+            </div>`;
+        on("checkFillBtn", "click", () => {
+            const val = (panel.querySelector("#fillBlankAns")?.value || "").toLowerCase();
+            panel.querySelector("#fillFeedback").innerHTML = /(increas|rais|boost|improv|elevat|high|grow|better|up)/.test(val)
+                ? `<span class="text-success">✓ Correct! Lowering losses leaves more useful clean energy output.</span>`
+                : `<span class="text-danger">Hint: Less wasted energy means efficiency goes up.</span>`;
+        });
+        on("checkShortBtn", "click", () => {
+            const val = (panel.querySelector("#shortAns")?.value || "").toLowerCase();
+            panel.querySelector("#shortFeedback").innerHTML = /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage)/.test(val)
+                ? `<span class="text-success">✓ Solid connection!</span>`
+                : `<span class="text-muted">Close — try naming a relevant system or constraint.</span>`;
+        });
+        on("retryCardQuiz", "click", () => {
+            panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
+            const f = panel.querySelector("#fillBlankAns"), s = panel.querySelector("#shortAns");
+            if (f) f.value = ""; if (s) s.value = "";
+        });
+        if (typeof renderMathInElement === "function") {
+            renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+        }
+    }
+
+    on("speakBtn", "click", () => {
+        if (!currentTerm || !("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const text = (document.getElementById("modalTermTitle")?.textContent || "") + ". " + (document.querySelector("#sec-overview p")?.textContent || "");
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = { en: "en-US", id: "id-ID", "zh-CN": "zh-CN", "zh-TW": "zh-TW", de: "de-DE", fr: "fr-FR", es: "es-ES", pt: "pt-BR" }[currentLang] || "en-US";
+        u.rate = 0.94; window.speechSynthesis.speak(u);
+    });
+
+    // --- Flashcards (from Active Profile History) ---
+    let fcDeck = [], fcIdx = 0;
+    const renderFc = () => {
+        const card = document.getElementById("fcCard"), front = document.getElementById("fcFront"), back = document.getElementById("fcBack"), counter = document.getElementById("fcCounter");
+        card?.classList.remove("flipped");
+        if (!fcDeck.length) {
+            if (counter) counter.textContent = "0 cards";
+            if (front) front.innerHTML = "Open at least one folio in this profile to build flashcards.";
+            if (back) back.innerHTML = "";
+            return;
+        }
+        const item = fcDeck[fcIdx], t = savedTermCache.get(item.query) || {};
+        if (counter) counter.textContent = `Card ${fcIdx + 1} of ${fcDeck.length} (${getActiveProfile().name})`;
+        if (front) front.innerHTML = `<span class="small text-muted mb-1">${item.category}</span><h4 class="fw-bold mb-0">${formatMathText(item.query)}</h4>`;
+        if (back) back.innerHTML = `<p class="small mb-2"><strong>Definition:</strong> ${formatMathText((currentLevel === "Professional" ? t.professionalDefinition : t.highSchoolDefinition) || "Opened in your reading trail.")}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>Formula:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
+    };
+    on("vv-open-flashcards", "click", () => { fcDeck = [...getHistory()]; fcIdx = 0; renderFc(); flashcardModal.show(); });
+    on("fcStage", "click", () => document.getElementById("fcCard")?.classList.toggle("flipped"));
+    on("fcPrevBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx - 1 + fcDeck.length) % fcDeck.length; renderFc(); } });
+    on("fcNextBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFc(); } });
+    on("fcShuffleBtn", "click", () => { fcDeck.sort(() => Math.random() - 0.5); fcIdx = 0; renderFc(); });
+
+    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer) ---
+    function buildQuestionBankForTerm(term) {
+        const isPro = currentLevel === "Professional";
+        const def = formatMathText(isPro ? term.professionalDefinition : term.highSchoolDefinition);
+        const otherCats = ["Solar", "Wind", "Grid Storage", "Hydrogen", "Policy & Economics", "Geothermal", "Hydro & Marine", "Nuclear & Fusion", "Grid Physics"].filter(c => c !== term.category);
+        const wrongCat = otherCats[term.term.length % otherCats.length];
+        const distractors = allTerms.filter(t => t.term !== term.term).slice(0, 2).map(t => t.term);
+        return [
+            { topic: term.term, type: "Definition Match", prompt: `Which energy concept matches this ${isPro ? "engineering" : "core"} description: "${def}"`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) },
+            { topic: term.term, type: "Hall Classification", prompt: `Which sustainable energy hall houses "${formatMathText(term.term)}"?`, answer: term.category, choices: [term.category, wrongCat].sort(() => Math.random() - 0.5) },
+            { topic: term.term, type: "Tier & Scope", prompt: `What complexity tier is "${formatMathText(term.term)}" classified under?`, answer: getTier(term), choices: ["Beginner", "Intermediate", "Hard", "Geek"].sort(() => Math.random() - 0.5) },
+            { topic: term.term, type: "Application Check", prompt: `True or False: Reducing parasitic losses in a ${term.category} system increases net usable output.`, answer: "True", choices: ["True", "False"] },
+            { topic: term.term, type: "Acronym Check", prompt: `In ${term.category} studies, "${term.acronym || term.term.split(' ').map(w => w[0]).join('')}" refers to which folio?`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) }
+        ];
+    }
+
+    function openQuizSetup() {
+        clearInterval(quizTimerInt); quizActive = false; quizSubmitted = false;
+        const timerEl = document.getElementById("quizTimer"), backBtn = document.getElementById("quizBackToSetupBtn"), primaryBtn = document.getElementById("quizPrimaryBtn"), bodyEl = document.getElementById("quizBody");
+        if (!primaryBtn || !bodyEl) return;
+        timerEl?.classList.add("d-none"); backBtn?.classList.add("d-none");
+        primaryBtn.textContent = "Start Challenge"; primaryBtn.disabled = false;
+        const history = getHistory();
+        if (!history.length) {
+            bodyEl.innerHTML = `<div class="text-center py-4"><p class="fw-bold mb-1">Your active profile (${getActiveProfile().name}) has no reading trail yet.</p><p class="small text-muted mb-0">Open at least one folio first—Challenges only test topics you have read in this profile.</p></div>`;
+            primaryBtn.disabled = true; quizModal.show(); return;
+        }
+        bodyEl.innerHTML = `
+            <div class="mb-3"><label class="fw-bold mb-1 d-block">1. Select Read Topics (${getActiveProfile().name}):</label>
+                <div style="max-height:200px;overflow-y:auto;">${history.map((h, i) => `<label class="d-flex align-items-center gap-2 p-2 rounded border mb-1" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;cursor:pointer;"><input type="checkbox" class="form-check-input mt-0 quiz-topic-cb" value="${h.query}" ${i < 5 ? "checked" : ""}><span><strong>${formatMathText(h.query)}</strong> <span class="small text-muted">(${h.category})</span></span></label>`).join("")}</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizCountInput">2. Questions (max <span id="quizMaxQ">5</span>):</label><input type="number" id="quizCountInput" class="form-control" min="1" max="5" value="3"></div>
+                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizMinutesInput">3. Timer (seconds, auto-scales):</label><input type="number" id="quizMinutesInput" class="form-control" min="30" max="900" step="15" value="90"></div>
+            </div>`;
+        const countInp = document.getElementById("quizCountInput"), timerInp = document.getElementById("quizMinutesInput");
+        const updateMax = () => {
+            const checked = document.querySelectorAll(".quiz-topic-cb:checked").length;
+            const maxQ = Math.max(1, checked * 5);
+            const maxEl = document.getElementById("quizMaxQ"); if (maxEl) maxEl.textContent = maxQ;
+            if (countInp) { countInp.max = maxQ; if (+countInp.value > maxQ) countInp.value = maxQ; }
+            if (countInp && timerInp) timerInp.value = Math.max(60, (+countInp.value || 1) * 30);
+            primaryBtn.disabled = checked === 0;
+        };
+        if (countInp && timerInp) countInp.oninput = () => { timerInp.value = Math.max(60, (+countInp.value || 1) * 30); };
+        document.querySelectorAll(".quiz-topic-cb").forEach(cb => cb.onchange = updateMax);
+        updateMax(); primaryBtn.onclick = startConfiguredQuiz; quizModal.show();
+    }
+
+    function startConfiguredQuiz() {
+        const selectedNames = Array.from(document.querySelectorAll(".quiz-topic-cb:checked")).map(cb => cb.value);
+        const count = Math.max(1, +(document.getElementById("quizCountInput")?.value) || 3);
+        let secs = Math.max(30, +(document.getElementById("quizMinutesInput")?.value) || 90);
+        let bank = [];
+        selectedNames.forEach(name => {
+            const term = savedTermCache.get(name) || allTerms.find(t => t.term === name) || { term: name, category: "Solar", highSchoolDefinition: name, professionalDefinition: name };
+            bank = bank.concat(buildQuestionBankForTerm(term));
+        });
+        quizCurrentQuestions = bank.sort(() => Math.random() - 0.5).slice(0, count);
+        quizActive = true; quizSubmitted = false;
+        const timerEl = document.getElementById("quizTimer"); timerEl?.classList.remove("d-none");
+        document.getElementById("quizBackToSetupBtn")?.classList.remove("d-none");
+        const primaryBtn = document.getElementById("quizPrimaryBtn");
+        if (primaryBtn) { primaryBtn.textContent = "Submit & Review Answers"; primaryBtn.onclick = submitConfiguredQuiz; }
+        const bodyEl = document.getElementById("quizBody");
+        if (bodyEl) {
+            bodyEl.innerHTML = quizCurrentQuestions.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.type} · ${formatMathText(q.topic)}</div><p class="fw-bold mb-2">${i + 1}. ${q.prompt}</p><select class="form-select w-100 quiz-ans" data-idx="${i}"><option value="">Select answer...</option>${q.choices.map(c => `<option value="${c}">${formatMathText(c)}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
+        }
+        clearInterval(quizTimerInt);
+        quizTimerInt = setInterval(() => {
+            secs--;
+            if (timerEl) timerEl.textContent = `${String(Math.floor(Math.max(0, secs) / 60)).padStart(2, "0")}:${String(Math.max(0, secs) % 60).padStart(2, "0")}`;
+            if (secs <= 0) submitConfiguredQuiz();
+        }, 1000);
+    }
+
+    function submitConfiguredQuiz() {
+        clearInterval(quizTimerInt); quizActive = false; quizSubmitted = true;
+        let score = 0; lastQuizLog = [];
+        document.querySelectorAll(".quiz-ans").forEach(sel => {
+            const q = quizCurrentQuestions[+sel.dataset.idx];
+            const ok = sel.value === q.answer; if (ok) score++; sel.disabled = true;
+            lastQuizLog.push({ topic: q.topic, prompt: q.prompt, chosen: sel.value || "Blank", answer: q.answer, correct: ok });
+            sel.nextElementSibling.innerHTML = ok ? `<span class="text-success fw-bold">✓ Correct — ${formatMathText(q.answer)}</span>` : `<span class="text-danger fw-bold">✗ Incorrect · Key: ${formatMathText(q.answer)}</span>`;
+        });
+        saveQuizHistory({ id: Date.now(), date: new Date().toISOString(), score, total: quizCurrentQuestions.length, items: lastQuizLog });
+        const timerEl = document.getElementById("quizTimer"); if (timerEl) timerEl.textContent = `Score: ${score}/${quizCurrentQuestions.length}`;
+        const primaryBtn = document.getElementById("quizPrimaryBtn"); if (primaryBtn) primaryBtn.disabled = true;
+        const note = document.getElementById("quizStatusNote"); if (note) note.textContent = `Saved to ${getActiveProfile().name}.`;
+    }
+
+    on("quizCloseGuardBtn", "click", () => { if (quizActive && !quizSubmitted && !confirm("Leave this timed challenge? Current progress will NOT be saved.")) return; clearInterval(quizTimerInt); quizActive = false; quizModal.hide(); });
+    on("quizBackToSetupBtn", "click", () => { if (quizActive && !quizSubmitted && !confirm("Return to setup? Current progress will NOT be saved.")) return; openQuizSetup(); });
+    on("launchQuizBtn", "click", openQuizSetup);
+    on("vv-open-quiz", "click", openQuizSetup);
+
+    // --- Compact Exports (JSON / CSV / Styled Excel .xlsx / PDF) ---
+    on("vv-export-json", "click", () => {
+        const blob = new Blob([JSON.stringify({ app: "Volt & Verse", exportedAt: new Date().toISOString(), activeProfile: getActiveProfile().name, allProfiles: loadProfiles() }, null, 2)], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `volt-and-verse-study-pack-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+    });
+    on("vv-export-csv", "click", () => {
+        const esc = v => `"${String(v ?? "").replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
+        const h = getHistory(), q = getQuizHistory();
+        const rows = [["VOLT & VERSE STUDY SHEET", `Profile: ${getActiveProfile().name}`, `Exported: ${new Date().toLocaleString()}`].map(esc), [], ["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(esc)];
+        h.forEach((x, i) => { const t = savedTermCache.get(x.query) || {}; rows.push([i + 1, x.query, x.category, t.term ? getTier(t) : "", t.highSchoolDefinition || "", t.professionalDefinition || "", t.technicalFormula || ""].map(esc)); });
+        const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = `volt-and-verse-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    });
+    on("vv-export-xlsx", "click", () => {
+        if (typeof XLSX === "undefined") { alert("Excel library is still loading. Try again shortly."); return; }
+        const h = getHistory(), q = getQuizHistory();
+        const totalQ = q.reduce((s, x) => s + x.total, 0), totalScore = q.reduce((s, x) => s + x.score, 0);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Volt & Verse — Offline Workbook"], ["Profile", getActiveProfile().name], ["Exported", new Date().toLocaleString()], ["Folios", h.length], ["Challenges", q.length], ["Accuracy", totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"]]), "Summary");
+        const fs = XLSX.utils.aoa_to_sheet([["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"], ...h.map((x, i) => { const t = savedTermCache.get(x.query) || {}; return [i + 1, x.query, x.category, t.term ? getTier(t) : "", t.highSchoolDefinition || "", t.professionalDefinition || "", t.technicalFormula || ""]; })]);
+        fs["!cols"] = [{ wch: 4 }, { wch: 24 }, { wch: 18 }, { wch: 12 }, { wch: 42 }, { wch: 42 }, { wch: 24 }];
+        XLSX.utils.book_append_sheet(wb, fs, "Studied Folios");
+        const qs = XLSX.utils.aoa_to_sheet([["Date", "Score", "Q#", "Topic", "Result", "Prompt", "Your Answer", "Correct Key"], ...q.flatMap(x => x.items.map((it, idx) => [new Date(x.date).toLocaleString(), `${x.score}/${x.total}`, idx + 1, it.topic, it.correct ? "CORRECT" : "INCORRECT", it.prompt, it.chosen, it.answer]))]);
+        qs["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 5 }, { wch: 20 }, { wch: 12 }, { wch: 42 }, { wch: 20 }, { wch: 20 }];
+        XLSX.utils.book_append_sheet(wb, qs, "Challenge Reviews");
+        XLSX.writeFile(wb, `volt-and-verse-workbook-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    });
+    on("vv-export-pdf", "click", () => {
+        const win = window.open("", "_blank"); if (!win) return;
+        const h = getHistory(), q = getQuizHistory();
+        const foliosHtml = h.map((x, i) => { const t = savedTermCache.get(x.query) || {}; return `<div class="folio"><strong>${i + 1}. ${x.query}</strong> <span class="tag">${x.category}</span><p><strong>HS:</strong> ${t.highSchoolDefinition || "Opened in session."} | <strong>Pro:</strong> ${t.professionalDefinition || "—"}</p></div>`; }).join("") || "<p>No folios yet.</p>";
+        const quizHtml = q.map(x => `<div class="folio"><strong>Challenge (${new Date(x.date).toLocaleString()}) — ${x.score}/${x.total}</strong><ul>${x.items.map((it, i) => `<li>Q${i + 1} (${it.correct ? "✓" : "✗"}): ${it.prompt} <em>[Yours: ${it.chosen} | Key: ${it.answer}]</em></li>`).join("")}</ul></div>`).join("") || "<p>No challenges yet.</p>";
+        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Volt & Verse</title><style>@page{size:A4;margin:12mm;}body{font-family:Georgia,serif;font-size:8.8pt;line-height:1.35;color:#1C2620;}h1{font-size:14pt;margin:0;color:#1D3A2D;border-bottom:2px solid #1D3A2D;padding-bottom:4px;}h2{font-size:10pt;color:#1D3A2D;margin:10px 0 4px;border-bottom:1px solid #9C7A4C;}.folio{border:0.7pt solid #C8BFA9;border-left:2.5pt solid #853A2B;padding:5px 8px;margin-bottom:5px;background:#FAF8F3;break-inside:avoid;}.tag{font-size:7.5pt;color:#853A2B;}p{margin:2px 0;}ul{margin:3px 0;padding-left:16px;}</style></head><body><h1>Volt & Verse — ${getActiveProfile().name}</h1><h2>I. Studied Folios</h2>${foliosHtml}<h2>II. Challenge Reviews</h2>${quizHtml}<script>window.print();<\/script></body></html>`);
+        win.document.close();
+    });
+
+    loadDaily();
+    loadRecs();
+});
