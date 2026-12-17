@@ -1,6 +1,6 @@
 # ⚡ Volt & Verse — The Illuminated Sustainable Energy Lexicon
 
-**Volt & Verse** is an interactive, Renaissance-inspired sustainable energy dictionary and study platform built with **ASP.NET Core MVC**. Inspired by Leonardo da Vinci's engineering notebooks and medieval cartography, it bridges accessible learning and engineering rigor—allowing students, educators, and professionals to explore concepts from first principles of sunlight to grid-scale physics.
+**Volt & Verse** is an interactive, sustainable energy dictionary and study platform built with **ASP.NET Core MVC**. Inspired by Leonardo da Vinci's engineering notebooks and medieval cartography, it bridges accessible learning and engineering rigor—allowing students, educators, and professionals to explore concepts from first principles of sunlight to grid-scale physics.
 
 ---
 
