@@ -1,39 +1,40 @@
-# ⚡ Volt & Verse
+# ⚡ Volt & Verse: The Illuminated Sustainable Energy Lexicon
 
-An interactive sustainable energy dictionary and study platform built with **ASP.NET Core MVC** and packaged for static hosting on **GitHub Pages**. Volt & Verse covers 365 energy topics across 9 domains, pairing plain language intuition for students with engineering formulas and real world metrics for deeper study.
+**Volt & Verse** is an interactive sustainable energy dictionary and study platform built with **ASP.NET Core MVC** and packaged for static hosting on **GitHub Pages**. Drawing from Leonardo da Vinci's engineering notebooks and old world cartography, it bridges approachable learning and engineering rigor across 365 energy topics in 9 domains.
 
-## ✨ Features
+## ✨ Key Features
 
-* **📚 Dual Reading Modes**
-  Toggle any entry between a **High School** view (everyday analogies and core concepts) and a **Professional** view (quantitative scope, constraints, and engineering trade offs). Entries are organized into four tiers: Beginner, Intermediate, Hard, and Geek's Level.
+* **📚 Dual Mode Illuminated Lexicon**
+  Toggle any card, definition, or mastery check between **High School** clarity (everyday analogies and core intuition) and **Professional** rigor (quantitative scope, constraints, and engineering trade offs). Entries are grouped into four tiers: Beginner, Intermediate, Hard, and Geek's Level.
 
-* **📖 Reader View & Audio Narration**
-  Open any topic for a structured reading modal with KaTeX math formulas, variable legends, real world applications, historical context, related topics, quick mastery checks, and built in read aloud narration via the Web Speech API.
+* **📜 Manuscript Reader & Audio Narration**
+  Click any topic to open a parchment styled reading view with aged ledger lines, drop caps, section minimap navigation, KaTeX math formulas, variable legends, historical evolution, real world applications, connected folios, and built in read aloud narration via the Web Speech API.
 
-* **🗺️ Interactive Energy Atlas**
-  Explore the 9 energy halls (*Solar, Wind, Grid Storage, Hydrogen, Geothermal, Hydro & Marine, Nuclear & Fusion, Policy & Economics, Grid Physics*) through a pan and zoom SVG map. Select any pin to filter and open its entries directly.
+* **🗺️ Cartographia Energiae (Interactive Realm Atlas)**
+  Pan and zoom across a hand inked medieval cartography SVG featuring the Solar Isles archipelago, cross hatched Wind Highlands, the volcanic Geothermal Caldera, Nuclear Citadel watchtowers, a galleon, sea serpent, conifer forests, and a compass rose. Click any of the 9 Energy Halls (*Solar, Wind, Grid Storage, Hydrogen, Policy & Economics, Geothermal, Hydro & Marine, Nuclear & Fusion, Grid Physics*) to browse its folios directly.
 
-* **🗂️ Multi Profile History & Recommendations**
-  Create, rename, switch between, and delete separate reading profiles stored in `localStorage`. Each profile keeps its own reading trail, quiz log, and flashcard deck, and the recommendation engine recalculates dynamically whenever you switch profiles.
+* **🗂️ Switchable Multi Profile History & Recommendations**
+  Create, rename, switch between, and delete separate reading profiles stored in `localStorage`. Each profile maintains its own reading trail, challenge log, and flashcard deck. Switching profiles immediately recalculates the **Recommended Folios** algorithm for that route.
 
-* **⏱️ Timed Mastery Quizzes**
-  Generate custom quizzes drawn strictly from topics you have opened in your active profile. The timer scales automatically with the number of questions, prevents accidental exits mid session, and saves full answer key reviews inside your history.
+* **⚔️ Timed Mastery Challenges**
+  Generate custom quizzes drawn strictly from topics you have actually read in your active profile. The timer scales automatically with the number of questions (30 seconds per question, 60s minimum), guards against accidental exits mid session, and saves permanent answer key reviews inside your history.
 
 * **🃏 3D Flashcards**
-  Automatically builds flip flashcards from your active profile's reading history, complete with definitions, formulas, and shuffle controls.
+  Automatically builds flip flashcards from your active profile's reading trail, complete with definitions, halls, formulas, and shuffle controls.
 
-* **🌍 Multilingual Support**
-  When running the ASP.NET Core backend, UI labels and dictionary entries can be translated across English, Indonesian, Simplified Chinese, Traditional Chinese, German, French, Spanish, and Portuguese.
+* **🌍 Live Multilingual Translation**
+  When running the ASP.NET Core backend, UI labels, search queries, Atlas pins, and full manuscript entries can be translated across English, Indonesian, Simplified Chinese, Traditional Chinese, German, French, Spanish, and Portuguese.
 
-* **🎨 Themes, Accessibility & Exports**
-  Choose between three themes (*Soft Vellum*, *Bright Linen*, and *Dark Archive*), adjust font size, line spacing, high contrast mode, optional sans serif typography (`Plus Jakarta Sans`), and toggle background canvas animations. Export your study progress as **JSON**, **CSV**, multi sheet **Excel (`.xlsx`)**, or a compact printable **PDF**.
+* **🎨 Da Vinci Atmosphere, Themes & Offline Exports**
+  Choose between three themes (*Soft Vellum*, *Bright Linen*, and *Dark Archive*), adjust base font size and line spacing, toggle high contrast mode or clean sans serif typography (`Plus Jakarta Sans`), and enjoy a responsive HTML5 canvas rendering a rotating compass rose, Archimedes water screw, interlocking gears, wooden paddle waterwheel, spinning windmill, and floating mathematical motes. Export your active profile or full progress as **JSON**, **CSV**, multi sheet **Excel (`.xlsx` via SheetJS)**, or a compact printable **PDF**.
 
 ## 🛠️ Tech Stack
 
 * **Backend:** ASP.NET Core MVC (C#), FuzzySharp
-* **Frontend:** HTML5, CSS3, Vanilla JavaScript (ES6+), Bootstrap 5
+* **Frontend:** HTML5, CSS3 (Custom Properties & Responsive Grid), Vanilla JavaScript (ES6+), Bootstrap 5
+* **Typography:** [Cormorant Garamond](https://fonts.google.com/specimen/Cormorant+Garamond) & [Plus Jakarta Sans](https://fonts.google.com/specimen/Plus+Jakarta+Sans)
 * **Libraries:** KaTeX (math rendering), SheetJS (`.xlsx` export)
-* **Graphics:** Inline SVG and HTML5 Canvas 2D
+* **Graphics:** Hand inked inline SVG Cartography & HTML5 Canvas 2D
 * **Persistence:** Browser `localStorage`
 
 ## 🚀 Running Locally
