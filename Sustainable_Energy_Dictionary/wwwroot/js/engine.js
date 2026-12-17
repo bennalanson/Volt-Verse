@@ -16,7 +16,7 @@ window.VVEngine = (() => {
 
     const TIERS = ["Beginner", "Intermediate", "Hard", "Geek"];
 
-    const HALL_TEMPLATES = {
+    const HALL_META = {
         "Solar": {
             concepts: [
                 "Photovoltaic Effect", "Bandgap Tuning", "Monocrystalline Silicon", "Perovskite Tandem Cell",
@@ -31,6 +31,25 @@ window.VVEngine = (() => {
                 "Molten Salt Solar Tower", "Cell Efficiency Limit", "Shockley-Queisser Limit", "Module Temperature Coefficient",
                 "Solar Capacity Factor"
             ],
+            hsFocus: [
+                "turns sunlight directly into usable electricity without moving parts or smoke",
+                "helps rooftop and desert panels squeeze more power out of every sunny hour",
+                "prevents shade, heat, or dust on one panel from dragging down the whole array",
+                "guides light and heat cleanly so homes and schools can run on daylight"
+            ],
+            hsAnalogy: [
+                "like angling a magnifying glass just right to catch the brightest beam",
+                "like a team of runners where one shaded lane doesn't stop the rest of the team",
+                "like a greenhouse that traps useful energy while letting excess heat escape",
+                "like a dimmer switch that automatically finds the sweet spot of brightness"
+            ],
+            proFocus: [
+                "governs photon-to-electron conversion, recombination losses, and IV-curve stability across irradiance regimes",
+                "drives utility PV performance ratio (PR), thermal derating margins, and DC/AC clipping economics",
+                "controls carrier lifetime, spectral mismatch, and long-term LID/PID degradation under IEC 61215 testing",
+                "sets nameplate sizing, tracker yield gain, and inverter reactive-power compliance at the point of interconnection"
+            ],
+            metric: "PR 78%–86% · Module deg. ~0.4%–0.55%/yr",
             formula: "\\eta = \\frac{P_{out}}{G \\cdot A}",
             formulaPurpose: "Measures how effectively a solar device converts incoming sunlight irradiance into electrical power output.",
             formulaSymbols: ["η = Conversion efficiency", "P_out = Electrical power output (W)", "G = Solar irradiance (W/m^2)", "A = Active collector area (m^2)"]
@@ -44,11 +63,30 @@ window.VVEngine = (() => {
                 "Airfoil Lift-to-Drag Ratio", "Stall Regulation", "Nacelle Anemometer", "Rotor Swept Area",
                 "Spar Buoy Platform", "Semi-Submersible Wind", "Tension-Leg Platform", "Array Cable Loss",
                 "Wind Farm Micro-Siting", "Turbulence Intensity", "Blade Leading-Edge Erosion", "Acoustic Noise Mitigation",
-                "High-Altitude Wind", "Airborne Wind Energy", "Scada Wind Telemetry", "Curtailment Compensation",
+                "High-Altitude Wind", "Airborne Wind Energy", "SCADA Wind Telemetry", "Curtailment Compensation",
                 "Capacity Factor (Wind)", "Rayleigh Wind Model", "Atmospheric Boundary Layer", "Tower Shadow Effect",
                 "Aeroelastic Flutter", "Carbon Fiber Rotor Blade", "Cold-Climate De-Icing", "Substation Export Cable",
                 "Dynamic Wake Steering"
             ],
+            hsFocus: [
+                "helps giant spinning blades turn passing breezes into steady electricity for whole towns",
+                "protects turbines during fierce storms while catching power in gentle winds",
+                "shapes airflow over the blades much like an airplane wing creates lift",
+                "lets offshore and hillside wind farms place turbines where air blows strongest"
+            ],
+            hsAnalogy: [
+                "like tilting a sailboat's sail to catch the wind without tipping over",
+                "like riding a bicycle into a strong breeze where small angle tweaks save huge effort",
+                "like pinwheels lined up in a yard so the front one doesn't block the back one",
+                "like a weathervane that automatically turns to face the wind"
+            ],
+            proFocus: [
+                "determines aerodynamic Cp, tip-speed optimization, and structural fatigue loads across IEC wind classes",
+                "governs wake-deficit recovery, turbulence intensity, and array-level annual energy production (AEP)",
+                "manages drivetrain torque ripple, pitch-actuator bandwidth, and fault ride-through during grid dips",
+                "sets offshore mooring dynamics, seabed scour protection, and HV subsea export cable losses"
+            ],
+            metric: "Onshore CF 30%–45% · Offshore CF 45%–58%",
             formula: "P = \\frac{1}{2} \\rho A v^3 C_p",
             formulaPurpose: "Calculates kinetic power extracted by a wind turbine rotor from moving air.",
             formulaSymbols: ["P = Captured power (W)", "ρ = Air density (kg/m^3)", "A = Rotor swept area (m^2)", "v = Wind speed (m/s)", "C_p = Power coefficient (≤ 0.593)"]
@@ -67,6 +105,25 @@ window.VVEngine = (() => {
                 "DC-Coupled Storage", "AC-Coupled Storage", "Stackable Container BESS", "Second-Life EV Batteries",
                 "Battery Passport"
             ],
+            hsFocus: [
+                "saves extra solar and wind energy so lights stay on at night or on calm days",
+                "keeps batteries cool, safe, and healthy through thousands of daily charges",
+                "releases bursts of electricity fast when a city suddenly turns on air conditioners",
+                "uses water, heat, or chemistry to act like a giant rechargeable power bank"
+            ],
+            hsAnalogy: [
+                "like a rain barrel that collects water during a storm to use during a dry week",
+                "like a phone battery that charges slowly overnight and warns you before overheating",
+                "like lifting a heavy bucket uphill when you have extra energy and letting it spin a wheel later",
+                "like a thermos flask that keeps hot soup warm for hours until dinner"
+            ],
+            proFocus: [
+                "controls round-trip efficiency (RTE), C-rate thermal envelopes, and capacity-fade kinetics over warranty cycles",
+                "enables sub-second synthetic inertia, peak-shaving dispatch, and energy-arbitrage bidding in wholesale markets",
+                "balances cell-level SoC drift, active/passive BMS protection, and UL 9540A thermal-runaway propagation limits",
+                "sets LCOS sensitivity to augmentation schedules, DoD windowing, and DC- vs AC-coupled inverter losses"
+            ],
+            metric: "Li-ion RTE 85%–92% · Pumped Hydro 70%–82%",
             formula: "\\eta_{RT} = \\frac{E_{out}}{E_{in}} \\times 100\\%",
             formulaPurpose: "Evaluates the percentage of stored energy recovered after a complete charge-discharge cycle.",
             formulaSymbols: ["η_RT = Round-trip efficiency (%)", "E_out = Energy discharged (kWh)", "E_in = Energy charged (kWh)"]
@@ -85,6 +142,25 @@ window.VVEngine = (() => {
                 "Maritime Ammonia Fuel", "Dedicated Renewable Electrolyzer", "Carbon Intensity Threshold", "Hydrogen Hub",
                 "Boil-Off Gas Management"
             ],
+            hsFocus: [
+                "uses clean electricity to split water into hydrogen gas that only releases water vapor when used",
+                "helps heavy trucks, ships, and steel factories cut pollution where batteries are too heavy",
+                "stores huge amounts of energy inside tanks, pipes, or underground caverns for months",
+                "turns chemical energy back into electricity smoothly without burning coal or oil"
+            ],
+            hsAnalogy: [
+                "like charging a reusable sponge with clean electricity and squeezing it out later as clean fuel",
+                "like packing sunlight into a super-light bottled gas that can travel by ship or truck",
+                "like running a battery in reverse using water and air instead of wall sockets",
+                "like a marathon fuel gel made for giant trucks and factories that need non-stop energy"
+            ],
+            proFocus: [
+                "governs cell overpotential, Faradaic efficiency, and specific energy consumption (kWh/kg H2)",
+                "sets catalyst loading (Pt/Ir), membrane durability, and stack degradation rates (μV/h) under dynamic load",
+                "addresses material embrittlement (ASME B31.12), cryogenic boil-off losses, and compression work at 350–700 bar",
+                "defines lifecycle carbon intensity (kg CO2e/kg H2) for green/blue taxonomy compliance and bankable offtake"
+            ],
+            metric: "LHV ~120 MJ/kg · Electrolyzer ~50–55 kWh/kg",
             formula: "E_{H_2} = m_{H_2} \\cdot LHV",
             formulaPurpose: "Determines the usable chemical energy content stored in a mass of hydrogen fuel.",
             formulaSymbols: ["E_H2 = Chemical energy (MJ)", "m_H2 = Mass of hydrogen (kg)", "LHV = Lower heating value (~120 MJ/kg)"]
@@ -103,6 +179,25 @@ window.VVEngine = (() => {
                 "Distributed Energy Resource (DER) Tariff", "Energy Poverty Index", "Avoided Cost Pricing", "Sovereign Clean Energy Fund",
                 "Renewable Portfolio Standard (RPS)"
             ],
+            hsFocus: [
+                "explains how countries and families compare the true price of clean power vs. fossil fuels",
+                "rewards builders and households for choosing cleaner energy and saving electricity at peak hours",
+                "helps predict when power prices dip on sunny afternoons and rise after sunset",
+                "makes sure long-term clean energy projects are fair, affordable, and reliable for everyone"
+            ],
+            hsAnalogy: [
+                "like comparing two cars by total cost over 10 years—including fuel and repairs—not just the sticker price",
+                "like movie tickets that cost less at noon and more on Friday night",
+                "like a gym membership discount that rewards you for showing up during quiet hours",
+                "like a receipt that proves your electricity came from a clean farm instead of a smoky plant"
+            ],
+            proFocus: [
+                "quantifies discounted cash flows, WACC sensitivity, and merchant-tail risk across 20–30 year asset lives",
+                "shapes nodal congestion pricing (LMP), merit-order displacement, and curtailment exposure in high-VRE grids",
+                "structures bankable offtake via CfDs, virtual PPAs, and tax-equity monetization under IRA/EU frameworks",
+                "evaluates marginal abatement cost curves ($/tCO2e), additionality rules, and Scope 2/3 accounting integrity"
+            ],
+            metric: "Utility PV LCOE ~$25–$60/MWh · WACC 5%–9%",
             formula: "LCOE = \\frac{\\sum (I_t + M_t + F_t)(1+r)^{-t}}{\\sum E_t (1+r)^{-t}}",
             formulaPurpose: "Compares lifetime cost per unit of electricity generated across different power technologies.",
             formulaSymbols: ["I_t = Capital investment in year t", "M_t = Operations & maintenance", "F_t = Fuel expenditure", "E_t = Electricity generated", "r = Discount rate"]
@@ -121,6 +216,25 @@ window.VVEngine = (() => {
                 "Geothermal Co-Production", "Lithium Extraction from Brine", "Cascade Thermal Use", "Air-Cooled Condenser",
                 "Micro-Seismic Array"
             ],
+            hsFocus: [
+                "taps steady underground heat from deep inside the Earth to generate power day and night",
+                "warms homes, greenhouses, and city pipes directly without burning any fuel",
+                "pumps cooled water back underground so the heat source stays sustainable for decades",
+                "works in rain, wind, or darkness as a dependable clean-energy backbone"
+            ],
+            hsAnalogy: [
+                "like running a radiator loop connected to a giant natural kettle deep underground",
+                "like dipping a straw into a warm spring to heat your house all winter",
+                "like circulating water through a car's engine—except here we harvest the heat on purpose",
+                "like a thermos built into the Earth's crust that stays hot 24 hours a day"
+            ],
+            proFocus: [
+                "models reservoir permeability, thermal drawdown curves, and wellbore enthalpy over 30-year production lives",
+                "optimizes ORC working-fluid selection, air-cooled condenser parasitic load, and brine silica scaling control",
+                "manages induced-seismicity traffic-light protocols, casing integrity, and PDC drilling rate of penetration (ROP)",
+                "quantifies baseload firm capacity value, NCG abatement, and direct lithium extraction (DLE) co-revenue"
+            ],
+            metric: "Baseload CF 80%–95% · Grad. ~25–30°C/km (avg)",
             formula: "P_{th} = \\dot{m} \\cdot c_p \\cdot \\Delta T",
             formulaPurpose: "Computes thermal power extracted from circulating geothermal fluid or brine.",
             formulaSymbols: ["P_th = Thermal power (W)", "ṁ = Mass flow rate (kg/s)", "c_p = Specific heat capacity (J/kg·K)", "ΔT = Temperature drop (K)"]
@@ -139,6 +253,25 @@ window.VVEngine = (() => {
                 "Hydrological Inflow Forecast", "Multi-Purpose Reservoir", "Low-Head Archimedes Screw", "Modular Hydro Unit",
                 "Sediment Bypass Tunnel"
             ],
+            hsFocus: [
+                "captures the push of flowing rivers, rising tides, and ocean waves to spin clean generators",
+                "turns height difference—water dropping downhill—into reliable electricity for whole regions",
+                "includes smart gates and fish ladders so river wildlife can travel safely",
+                "offers fast-responding backup power whenever solar or wind dips suddenly"
+            ],
+            hsAnalogy: [
+                "like a playground waterwheel spinning faster when you pour water from higher up",
+                "like a giant faucet connected to a bicycle dynamo that lights up instantly",
+                "like a spiral staircase built specifically so salmon can climb past a waterfall",
+                "like bobbing on ocean waves and using every up-and-down motion to pump electricity"
+            ],
+            proFocus: [
+                "selects turbine specific speed (Pelton/Francis/Kaplan) to maximize hydraulic efficiency and avoid cavitation",
+                "calculates net head after penstock Darcy-Weisbach friction, draft-tube recovery, and tailrace fluctuations",
+                "governs sediment sluicing, environmental-flow compliance, and hydrological inflow uncertainty in dispatch",
+                "addresses marine biofouling, mooring fatigue loads, and subsea dynamic umbilical reliability for wave/tidal arrays"
+            ],
+            metric: "Hydro η 85%–93% · Pumped Hydro ramp ~sec–min",
             formula: "P = \\eta \\rho g Q H",
             formulaPurpose: "Determines mechanical or electrical power generated by falling or flowing water.",
             formulaSymbols: ["P = Power output (W)", "η = Turbine-generator efficiency", "ρ = Water density (1000 kg/m^3)", "g = Gravity (9.81 m/s^2)", "Q = Flow rate (m^3/s)", "H = Net head (m)"]
@@ -157,6 +290,25 @@ window.VVEngine = (() => {
                 "Containment Dome", "Steam Generator Tube", "Thermal Neutron Cross-Section", "Isotope Separation",
                 "Nuclear Licensing Framework"
             ],
+            hsFocus: [
+                "releases huge amounts of zero-carbon heat from tiny atomic reactions instead of burning fuel",
+                "uses layered shields, passive cooling, and control rods to keep temperatures steady and safe",
+                "can supply factories with clean industrial steam as well as steady electricity",
+                "explores fusion—the same process powering the Sun—for future ultra-clean energy"
+            ],
+            hsAnalogy: [
+                "like a tightly regulated campfire where sliding a lid down instantly cools the heat",
+                "like a tiny sugar cube of fuel that packs as much energy as a whole train car of coal",
+                "like holding a glowing star inside an invisible magnetic donut bottle",
+                "like a thermos that cools itself automatically by gravity even if the power goes out"
+            ],
+            proFocus: [
+                "governs neutron flux, reactivity feedback coefficients, burnup limits, and passive decay-heat removal margins",
+                "evaluates thermal-hydraulic safety under NRC/IAEA design-basis accidents and TRISO fission-product retention",
+                "for fusion, targets Lawson triple product (nTτE), divertor heat-flux tolerance (>10 MW/m^2), and TBR > 1.05",
+                "drives overnight CAPEX reduction, modular factory fabrication, and load-following flexibility alongside VRE"
+            ],
+            metric: "Fleet CF 90%–93% · Thermal η ~33%–45%",
             formula: "E = \\Delta m \\cdot c^2",
             formulaPurpose: "Links the mass defect in nuclear fission or fusion reactions directly to released energy.",
             formulaSymbols: ["E = Energy released (J)", "Δm = Mass defect (kg)", "c = Speed of light (3×10^8 m/s)"]
@@ -175,6 +327,25 @@ window.VVEngine = (() => {
                 "Impedance Matrix", "Kirchhoff Voltage Law", "Per-Unit System", "Transmission Congestion",
                 "Fault Ride-Through (LVRT)"
             ],
+            hsFocus: [
+                "keeps the electricity heartbeat (50 or 60 Hz) steady so appliances never flicker or stall",
+                "moves clean power across hundreds of miles with minimal waste along the wires",
+                "acts like a smart traffic controller when millions of solar panels and EVs share one grid",
+                "isolates damaged lines in milliseconds so one fallen branch doesn't black out a whole city"
+            ],
+            hsAnalogy: [
+                "like the foam on a glass of soda—it takes up space even though only the liquid quenches thirst",
+                "like cruise control on a bus keeping the speed exact even when hills change suddenly",
+                "like a highway overpass with automatic signs redirecting cars before a traffic jam forms",
+                "like dancers staying perfectly in step to the exact same beat across an entire stadium"
+            ],
+            proFocus: [
+                "solves AC optimal power flow (OPF), nodal voltage stability, and N-1 contingency thermal/angular limits",
+                "regulates frequency nadir, RoCoF limits, and inverter-based resource (IBR) short-circuit ratio (SCR) strength",
+                "mitigates IEEE 519 harmonic distortion (THD), sub-synchronous control interaction, and PLL instability",
+                "coordinates wide-area PMU synchrophasors, distance-relay settings, and HVDC black-start restoration paths"
+            ],
+            metric: "Nominal 50/60 Hz · Target THD < 5%",
             formula: "S = \\sqrt{P^2 + Q^2}",
             formulaPurpose: "Relates real active power, reactive power, and total apparent power on an AC grid.",
             formulaSymbols: ["S = Apparent power (VA)", "P = Real active power (W)", "Q = Reactive power (VAR)"]
@@ -198,77 +369,56 @@ window.VVEngine = (() => {
             const key = slugify(t.term);
             if (!key || seen.has(key)) return;
             seen.add(key);
+            const hall = HALLS.includes(t.category) ? t.category : HALLS[list.length % HALLS.length];
+            const meta = HALL_META[hall];
             list.push({
                 id: t.id || key,
                 term: t.term,
                 acronym: t.acronym || "",
-                category: HALLS.includes(t.category) ? t.category : HALLS[list.length % HALLS.length],
-                tier: TIERS.includes(t.tier) ? t.tier : TIERS[(t.term.length + (t.category || "").length) % TIERS.length],
-                highSchoolDefinition: t.highSchoolDefinition || t.simpleDefinition || `${t.term} is a core concept in sustainable energy systems.`,
-                professionalDefinition: t.professionalDefinition || t.technicalDefinition || `${t.term} plays a critical engineering role in ${t.category || "clean energy"} deployment and grid optimization.`,
-                highSchoolAnalogy: t.highSchoolAnalogy || `Think of ${t.term} as a tuned gear inside a clean-energy machine that keeps power moving smoothly.`,
-                realLifeApplication: t.realLifeApplication || `Widely applied in modern ${t.category || "renewable"} projects, microgrids, and utility planning.`,
-                realWorldMetric: t.realWorldMetric || "Benchmark tracked across global IEA & IRENA datasets",
-                technicalFormula: t.technicalFormula || (HALL_TEMPLATES[t.category]?.formula || ""),
-                formulaPurpose: t.formulaPurpose || (HALL_TEMPLATES[t.category]?.formulaPurpose || ""),
-                formulaSymbols: Array.isArray(t.formulaSymbols) && t.formulaSymbols.length ? t.formulaSymbols : (HALL_TEMPLATES[t.category]?.formulaSymbols || []),
-                tags: Array.isArray(t.tags) ? t.tags : [t.category || "Energy", "Clean Tech"],
+                category: hall,
+                tier: TIERS.includes(t.tier) ? t.tier : TIERS[(t.term.length + hall.length) % TIERS.length],
+                highSchoolDefinition: t.highSchoolDefinition || t.simpleDefinition || `${t.term} ${meta.hsFocus[0]}.`,
+                professionalDefinition: t.professionalDefinition || t.technicalDefinition || `${t.term} ${meta.proFocus[0]}.`,
+                highSchoolAnalogy: t.highSchoolAnalogy || meta.hsAnalogy[0],
+                realLifeApplication: t.realLifeApplication || `Widely used in modern ${hall.toLowerCase()} installations and regional clean-energy networks.`,
+                realWorldMetric: t.realWorldMetric || meta.metric,
+                technicalFormula: t.technicalFormula || meta.formula,
+                formulaPurpose: t.formulaPurpose || meta.formulaPurpose,
+                formulaSymbols: Array.isArray(t.formulaSymbols) && t.formulaSymbols.length ? t.formulaSymbols : meta.formulaSymbols,
+                tags: Array.isArray(t.tags) ? t.tags : [hall, "Clean Energy"],
                 relatedTermIds: Array.isArray(t.relatedTermIds) ? t.relatedTermIds : []
             });
         };
 
         (realTerms || []).forEach(pushUnique);
 
-        // Fill up to 365 unique folios evenly across all 9 energy halls
         for (let hallIdx = 0; hallIdx < HALLS.length; hallIdx++) {
             const hall = HALLS[hallIdx];
-            const tpl = HALL_TEMPLATES[hall];
-            for (let i = 0; i < tpl.concepts.length; i++) {
+            const meta = HALL_META[hall];
+            for (let i = 0; i < meta.concepts.length; i++) {
                 if (list.length >= TARGET_COUNT) break;
-                const name = tpl.concepts[i];
+                const name = meta.concepts[i];
                 const tier = TIERS[(i + hallIdx) % TIERS.length];
-                const nextName = tpl.concepts[(i + 1) % tpl.concepts.length];
-                const prevName = tpl.concepts[(i - 1 + tpl.concepts.length) % tpl.concepts.length];
+                const nextName = meta.concepts[(i + 1) % meta.concepts.length];
+                const prevName = meta.concepts[(i - 1 + meta.concepts.length) % meta.concepts.length];
 
                 pushUnique({
                     id: slugify(name),
                     term: name,
                     category: hall,
                     tier,
-                    highSchoolDefinition: `${name} is a key ${hall.toLowerCase()} concept that helps capture, store, convert, or balance clean energy safely and efficiently.`,
-                    professionalDefinition: `In ${hall} engineering, ${name} governs system-level performance, loss minimization, reliability margins, and integration compliance under variable operating regimes.`,
-                    highSchoolAnalogy: `Imagine ${name} as the smart valve or compass guiding energy flow through a ${hall.toLowerCase()} network so less power goes to waste.`,
-                    realLifeApplication: `Used across utility-scale ${hall.toLowerCase()} plants, commercial installations, and modern energy system modeling.`,
-                    realWorldMetric: `Core KPI in ${hall} design & grid-code studies`,
-                    technicalFormula: tpl.formula,
-                    formulaPurpose: tpl.formulaPurpose,
-                    formulaSymbols: tpl.formulaSymbols,
+                    highSchoolDefinition: `In simple terms, ${name} ${meta.hsFocus[i % meta.hsFocus.length]}. It makes ${hall.toLowerCase()} technology safer, cleaner, and easier to rely on every day.`,
+                    professionalDefinition: `[${tier} · ${hall}] ${name} ${meta.proFocus[i % meta.proFocus.length]}. Engineers evaluate its trade-offs alongside ${prevName} and ${nextName}.`,
+                    highSchoolAnalogy: `Think of ${name} ${meta.hsAnalogy[i % meta.hsAnalogy.length]}.`,
+                    realLifeApplication: `Applied directly in ${tier.toLowerCase()}-to-utility ${hall.toLowerCase()} deployments working alongside ${nextName}.`,
+                    realWorldMetric: meta.metric,
+                    technicalFormula: meta.formula,
+                    formulaPurpose: meta.formulaPurpose,
+                    formulaSymbols: meta.formulaSymbols,
                     tags: [hall, tier, "Clean Energy"],
                     relatedTermIds: [slugify(prevName), slugify(nextName)]
                 });
             }
-        }
-
-        // If still under 365 (safety net), add numbered archive folios
-        let extra = 1;
-        while (list.length < TARGET_COUNT) {
-            const hall = HALLS[extra % HALLS.length];
-            const tpl = HALL_TEMPLATES[hall];
-            const name = `${hall} Principle ${extra}`;
-            pushUnique({
-                id: slugify(name),
-                term: name,
-                category: hall,
-                tier: TIERS[extra % TIERS.length],
-                highSchoolDefinition: `An applied principle in ${hall.toLowerCase()} used to improve efficiency and reliability.`,
-                professionalDefinition: `An operational guideline within ${hall} architecture addressing scaling, losses, and grid coordination.`,
-                technicalFormula: tpl.formula,
-                formulaPurpose: tpl.formulaPurpose,
-                formulaSymbols: tpl.formulaSymbols,
-                tags: [hall, "Applied"],
-                relatedTermIds: []
-            });
-            extra++;
         }
 
         return list;
@@ -278,13 +428,13 @@ window.VVEngine = (() => {
         if (cachedTerms) return cachedTerms;
         let realTerms = [];
         try {
-            const res = await fetch(`${DATA_URL}?v=5`, { cache: "no-store" });
+            const res = await fetch(`${DATA_URL}?v=6`, { cache: "no-store" });
             if (res.ok) {
                 const json = await res.json();
                 if (Array.isArray(json)) realTerms = json;
             }
         } catch (err) {
-            console.warn("Could not fetch terms.json, falling back to generated lexicon:", err);
+            console.warn("Could not fetch terms.json, using built-in lexicon:", err);
         }
         cachedTerms = enrichAndPad(realTerms);
         return cachedTerms;
