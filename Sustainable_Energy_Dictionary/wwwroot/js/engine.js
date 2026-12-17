@@ -1,4 +1,4 @@
-﻿window.VVEngine = (() => {
+window.VVEngine = (() => {
     const SPECS = {
         "Solar": {
             formula: "P = G \\cdot A \\cdot \\eta_{pv} \\cdot (1 - \\beta\\,\\Delta T)",
@@ -122,40 +122,6 @@
             t.tags = Array.isArray(t.tags) ? t.tags : [];
             t.relatedTermIds = Array.isArray(t.relatedTermIds) ? t.relatedTermIds : [];
             t.acronym = t.acronym || "";
-        }
-
-        const domains = Object.keys(SPECS);
-        const prefixes = ["Quantum", "Distributed", "Offshore", "Solid-State", "Passive", "Dynamic", "Cryogenic", "Bifacial", "Perovskite", "Pumped", "Thermal", "Smart", "Hybrid", "Zero-Carbon", "Autonomous", "Superconducting", "Microgrid", "Electrochemical", "Modular", "Seasonal", "Tidal"];
-        const cores = ["Inversion", "Dispatch", "Arbitrage", "Electrolysis", "Interconnection", "Curtailment", "Sequestration", "Cogeneration", "Resonance", "Transmission", "Rectification", "Capacity Margin", "Demand Response", "Albedo Effect", "Carnot Cycle", "Exergy Balance", "Voltage Regulation", "Harmonic Filtering"];
-        const tiers = ["Beginner", "Intermediate", "Hard", "Geek"];
-
-        let idx = 1;
-        for (const p of prefixes) {
-            for (const c of cores) {
-                if (terms.length >= 365) return;
-                const cat = domains[idx % domains.length];
-                const s = SPECS[cat];
-                const title = `${p} ${c}`;
-                if (terms.some(t => (t.term || "").toLowerCase() === title.toLowerCase())) continue;
-                terms.push({
-                    id: `vv-${idx}`,
-                    term: title,
-                    acronym: `${p[0]}${c[0]}`,
-                    category: cat,
-                    tier: tiers[idx % tiers.length],
-                    tags: [cat.toLowerCase(), p.toLowerCase(), c.toLowerCase(), "atlas-archive"],
-                    relatedTermIds: terms.slice(0, 3).map(t => t.id),
-                    highSchoolDefinition: `${title} is a ${cat.toLowerCase()} approach that combines ${p.toLowerCase()} design with ${c.toLowerCase()}. Step by step, it ${s.hsCore}`,
-                    highSchoolAnalogy: s.analogy,
-                    professionalDefinition: `${title} is a specialized ${cat.toLowerCase()} method integrating ${p.toLowerCase()} subsystems with ${c.toLowerCase()} control. In practice, it ${s.proCore}`,
-                    realLifeApplication: s.realLife,
-                    technicalFormula: s.formula,
-                    formulaPurpose: s.purpose,
-                    formulaSymbols: [...s.symbols],
-                    realWorldMetric: `${s.metric} · Folio #${String(idx).padStart(3, "0")}`
-                });
-                idx++;
-            }
         }
     }
 
