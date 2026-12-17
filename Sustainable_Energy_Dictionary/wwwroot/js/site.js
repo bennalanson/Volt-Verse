@@ -15,6 +15,7 @@
     const PROFILES_KEY = "vv_history_profiles_v1";
     const ACTIVE_PROFILE_KEY = "vv_active_profile_id_v1";
     const SETTINGS_KEY = "vv_settings_v3";
+    const TR_CACHE_KEY = "vv_tr_cache_v1";
 
     const on = (id, evt, fn) => {
         const el = document.getElementById(id);
@@ -122,8 +123,37 @@
     const atlasModal = mkModal("atlasModal");
     const flashcardModal = mkModal("flashcardModal");
 
-    // --- Live Translation (Static GitHub Pages Mode: pass-through) ---
-    async function translateText(text) {
+    // --- Live Translation with localStorage Cache (Static GitHub Pages Mode) ---
+    let trCache = {};
+    try { trCache = JSON.parse(localStorage.getItem(TR_CACHE_KEY) || "{}"); } catch { }
+    let trSaveTimer = null;
+    const persistTrCache = () => {
+        clearTimeout(trSaveTimer);
+        trSaveTimer = setTimeout(() => {
+            try { localStorage.setItem(TR_CACHE_KEY, JSON.stringify(trCache)); } catch { }
+        }, 400);
+    };
+
+    async function translateText(text, targetLang = currentLang, sourceLang = "en") {
+        const raw = (text || "").trim();
+        if (!raw || targetLang === sourceLang || (targetLang === "en" && sourceLang === "en")) return text;
+        const key = `${sourceLang}|${targetLang}|${raw}`;
+        if (trCache[key]) return trCache[key];
+
+        try {
+            const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(raw)}`;
+            const res = await fetch(url);
+            if (!res.ok) return text;
+            const data = await res.json();
+            const translated = Array.isArray(data?.[0]) ? data[0].map(part => part[0]).join("") : text;
+            if (translated) {
+                trCache[key] = translated;
+                persistTrCache();
+                return translated;
+            }
+        } catch (err) {
+            console.warn("Translation fallback to original text:", err);
+        }
         return text;
     }
 
@@ -137,14 +167,16 @@
             if (searchInput) searchInput.placeholder = searchInput.dataset.origPlaceholder;
         } else {
             if (searchInput) searchInput.placeholder = await translateText(searchInput.dataset.origPlaceholder, currentLang, "en");
-            await Promise.all(nodes.map(async el => { el.textContent = await translateText(el.dataset.origText, currentLang, "en"); }));
+            await Promise.all(nodes.map(async el => {
+                el.textContent = await translateText(el.dataset.origText, currentLang, "en");
+            }));
         }
         const atlasPins = Array.from(document.querySelectorAll(".vv-map-pin"));
-        for (const pin of atlasPins) {
+        await Promise.all(atlasPins.map(async pin => {
             if (!pin.dataset.origHtml) pin.dataset.origHtml = pin.innerHTML;
             if (currentLang === "en") pin.innerHTML = pin.dataset.origHtml;
             else pin.textContent = await translateText(pin.dataset.origHtml.replace(/<[^>]+>/g, ""), currentLang, "en");
-        }
+        }));
         document.querySelectorAll(".tier-filter").forEach(btn => {
             const t = btn.dataset.tier;
             if (t !== "all") btn.textContent = getTierLabel(t);
@@ -373,7 +405,7 @@
         })();
     }
 
-    // --- Clamped Atlas Drag + Zoom ---
+    // --- Clamped Atlas Drag + Wheel Zoom + Mobile Pinch-to-Zoom ---
     function applyAtlasTransform() {
         if (!atlasViewport || !atlasWorld) return;
         const vw = atlasViewport.clientWidth || 800, vh = atlasViewport.clientHeight || 460;
@@ -399,14 +431,44 @@
     if (atlasViewport) {
         atlasViewport.addEventListener("wheel", e => { e.preventDefault(); setZoom(e.deltaY < 0 ? 0.1 : -0.1); }, { passive: false });
         let isDragging = false, startX = 0, startY = 0;
+        let pinchStartDist = null, pinchStartZoom = 1;
+        const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
         const startDrag = (cx, cy) => { isDragging = true; startX = cx - atlasPan.x; startY = cy - atlasPan.y; };
         const moveDrag = (cx, cy) => { if (!isDragging) return; atlasPan.x = cx - startX; atlasPan.y = cy - startY; applyAtlasTransform(); };
+
         atlasViewport.addEventListener("mousedown", e => { if (!e.target.closest(".vv-map-pin")) startDrag(e.clientX, e.clientY); });
         window.addEventListener("mousemove", e => moveDrag(e.clientX, e.clientY));
         window.addEventListener("mouseup", () => isDragging = false);
-        atlasViewport.addEventListener("touchstart", e => { if (!e.target.closest(".vv-map-pin")) startDrag(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-        atlasViewport.addEventListener("touchmove", e => moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
-        atlasViewport.addEventListener("touchend", () => isDragging = false);
+
+        atlasViewport.addEventListener("touchstart", e => {
+            if (e.touches.length === 2) {
+                e.preventDefault();
+                isDragging = false;
+                pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+                pinchStartZoom = atlasPan.zoom;
+            } else if (e.touches.length === 1 && !e.target.closest(".vv-map-pin")) {
+                pinchStartDist = null;
+                startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        atlasViewport.addEventListener("touchmove", e => {
+            if (e.touches.length === 2 && pinchStartDist) {
+                e.preventDefault();
+                const currentDist = getTouchDist(e.touches[0], e.touches[1]);
+                atlasPan.zoom = pinchStartZoom * (currentDist / pinchStartDist);
+                applyAtlasTransform();
+            } else if (e.touches.length === 1 && isDragging) {
+                e.preventDefault();
+                moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+
+        atlasViewport.addEventListener("touchend", e => {
+            if (e.touches.length < 2) pinchStartDist = null;
+            if (e.touches.length === 0) isDragging = false;
+        });
     }
     on("atlasModal", "shown.bs.modal", applyAtlasTransform);
     on("vv-open-atlas", "click", () => atlasModal.show());

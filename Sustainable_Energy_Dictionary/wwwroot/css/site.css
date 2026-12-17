@@ -486,6 +486,7 @@ body.theme-archive .tier-geek {
     box-shadow: inset 0 0 42px rgba(20, 28, 22, 0.35);
     cursor: grab;
     user-select: none;
+    -webkit-user-select: none;
     touch-action: none;
 }
 
@@ -617,6 +618,20 @@ body.theme-archive .tier-geek {
     color: var(--vv-ink);
 }
 
+/* Keep KaTeX formulas inside cards & modals on mobile */
+.katex-display {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.35rem 0.15rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+    .katex-display > .katex {
+        max-width: 100%;
+        white-space: normal;
+    }
+
 .vv-footer {
     position: fixed;
     bottom: 0;
@@ -663,6 +678,19 @@ body.theme-archive .tier-geek {
 
     .vv-atlas-viewport {
         height: 340px;
+    }
+}
+
+/* Shrink formulas slightly on narrow portrait phones so they fit cleanly */
+@media (max-width: 576px) {
+    .katex-display {
+        font-size: 0.92rem;
+    }
+
+    .vv-manuscript-frame,
+    .vv-card-body {
+        overflow-x: hidden;
+        word-wrap: break-word;
     }
 }
 
