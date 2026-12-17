@@ -161,7 +161,7 @@
 
     async function init() {
         if (!readyPromise) {
-            readyPromise = fetch("./data/terms.json")
+            readyPromise = fetch("./Sustainable_Energy_Dictionary/wwwroot/Data/terms.json")
                 .then(r => r.ok ? r.json() : [])
                 .catch(() => [])
                 .then(data => { terms = Array.isArray(data) ? data : []; enrichAndPad(); return terms; });
