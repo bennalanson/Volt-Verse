@@ -15,7 +15,6 @@
     const PROFILES_KEY = "vv_history_profiles_v1";
     const ACTIVE_PROFILE_KEY = "vv_active_profile_id_v1";
     const SETTINGS_KEY = "vv_settings_v3";
-    const trCache = new Map();
 
     const on = (id, evt, fn) => {
         const el = document.getElementById(id);
@@ -123,23 +122,9 @@
     const atlasModal = mkModal("atlasModal");
     const flashcardModal = mkModal("flashcardModal");
 
-    // --- Live Translation ---
-    async function translateText(text, targetLang = currentLang, sourceLang = "auto") {
-        if (!text || !text.trim()) return text;
-        if (targetLang === "en" && sourceLang === "en") return text;
-        const key = `${sourceLang}|${targetLang}|${text.trim()}`;
-        if (trCache.has(key)) return trCache.get(key);
-        try {
-            const res = await fetch("/api/translate", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text, targetLang, sourceLang })
-            });
-            const data = await res.json();
-            const result = data.translated || text;
-            trCache.set(key, result);
-            return result;
-        } catch { return text; }
+    // --- Live Translation (Static GitHub Pages Mode: pass-through) ---
+    async function translateText(text) {
+        return text;
     }
 
     document.querySelectorAll("[data-i18n]").forEach(el => { el.dataset.origText = el.textContent.trim(); });
@@ -268,7 +253,7 @@
             drift: Math.random() * 0.7 - 0.35,
             sym: SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
             size: Math.random() * 11 + 13,
-            alpha: Math.random() * 0.22 + 0.12, // More noticeable yet still seamless
+            alpha: Math.random() * 0.22 + 0.12,
             kind: Math.random() > 0.28 ? "sym" : "dot"
         }));
 
@@ -281,7 +266,6 @@
             return isDark ? `rgba(157, 196, 169, ${a})` : `rgba(29, 58, 45, ${a})`;
         };
 
-        // 1. Compass Rose (Left Upper)
         const drawCompassRose = (cx, cy, r, angle) => {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
             ctx.strokeStyle = sageInk(0.22); ctx.lineWidth = 1.3;
@@ -294,7 +278,6 @@
             ctx.restore();
         };
 
-        // 2. Archimedes Water Screw (Left Lower)
         const drawArchimedesScrew = (cx, cy, len, tilt, phase) => {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(tilt);
             ctx.strokeStyle = ink(0.2); ctx.lineWidth = 1.3;
@@ -305,12 +288,10 @@
                 if (x === -len / 2) ctx.moveTo(x, y); else ctx.lineTo(x, y);
             }
             ctx.stroke();
-            // Hand crank on top end
             ctx.beginPath(); ctx.moveTo(len / 2, 0); ctx.lineTo(len / 2 + 16, 0); ctx.lineTo(len / 2 + 16, -14); ctx.stroke();
             ctx.restore();
         };
 
-        // 3. Interlocking Da Vinci Gears (Right Upper)
         const drawGear = (cx, cy, r, teeth, angle, colorFn = ink) => {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
             ctx.strokeStyle = colorFn(0.21); ctx.lineWidth = 1.3;
@@ -331,7 +312,6 @@
             ctx.restore();
         };
 
-        // 4. Wooden Paddle Waterwheel (Right Middle)
         const drawWaterwheel = (cx, cy, r, angle) => {
             ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle);
             ctx.strokeStyle = sageInk(0.21); ctx.lineWidth = 1.3;
@@ -348,7 +328,6 @@
             ctx.restore();
         };
 
-        // 5. Renaissance Windmill (Right Lower)
         const drawWindmill = (cx, cy, scale, angle) => {
             ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
             ctx.strokeStyle = ink(0.2); ctx.lineWidth = 1.3;
@@ -367,17 +346,14 @@
                 ctx.clearRect(0, 0, w, h);
                 const s = w < 768 ? 0.62 : 1;
 
-                // Left Side Sketches
                 drawCompassRose(w * 0.09, h * 0.28 + Math.sin(t) * 14, 62 * s, t * 0.08);
                 drawArchimedesScrew(w * 0.1, h * 0.72 + Math.cos(t * 0.9) * 12, 118 * s, -0.58, t * 2.4);
 
-                // Right Side Sketches (restored & expanded!)
                 drawGear(w * 0.9, h * 0.24 + Math.cos(t * 0.85) * 12, 46 * s, 14, -t * 0.28, ink);
                 drawGear(w * 0.9 - 68 * s, h * 0.24 + 48 * s + Math.cos(t * 0.85) * 12, 26 * s, 9, t * 0.44, sageInk);
                 drawWaterwheel(w * 0.91, h * 0.54 + Math.sin(t * 0.75) * 13, 44 * s, t * 0.22);
                 drawWindmill(w * 0.89, h * 0.8 + Math.sin(t * 1.1) * 10, 0.95 * s, t * 0.36);
 
-                // More Noticeable Seamlessly Blended Floating Particles
                 ctx.textAlign = "center";
                 motes.forEach(m => {
                     m.y -= m.vy;
@@ -440,8 +416,7 @@
         pin.addEventListener("click", async () => {
             document.querySelectorAll(".vv-map-pin").forEach(p => p.classList.remove("active"));
             pin.classList.add("active");
-            const res = await fetch(`/api/dictionary/search?${new URLSearchParams({ q: "", category: pin.dataset.atlasHall })}`);
-            const data = await res.json();
+            const data = await VVEngine.search("", pin.dataset.atlasHall);
             const hdr = document.getElementById("atlasResultsHeader");
             if (hdr) hdr.textContent = `${pin.textContent} (${data.length} folios)`;
             const grid = document.getElementById("atlasResultsGrid");
@@ -514,7 +489,7 @@
     on("historyProfileSelect", "change", (e) => {
         localStorage.setItem(ACTIVE_PROFILE_KEY, e.target.value);
         renderHistoryModal();
-        loadRecs(); // Immediately re-runs recommendation algorithm for this profile!
+        loadRecs();
     });
     on("newProfileBtn", "click", () => {
         const profiles = loadProfiles();
@@ -568,7 +543,7 @@
         });
     });
 
-    // --- Cards, Daily & Recommendations (tied to active profile) ---
+    // --- Cards, Daily & Recommendations (Static VVEngine) ---
     const cardHtml = (term, featured = false) => {
         const emblem = EMBLEMS[term.category] || "✦", tier = getTier(term);
         const body = currentLevel === "HighSchool" ? term.highSchoolDefinition : term.professionalDefinition;
@@ -604,7 +579,7 @@
     async function loadDaily() {
         if (!dailyTopicCard) return;
         try {
-            const res = await fetch("/api/dictionary/daily"); const term = await res.json();
+            const term = await VVEngine.getDaily();
             savedTermCache.set(term.term, term);
             dailyTopicCard.innerHTML = cardHtml(term, true);
             dailyTopicCard.dataset.termJson = JSON.stringify(term);
@@ -621,11 +596,10 @@
         const hint = document.getElementById("recsProfileHint");
         if (hint) hint.textContent = `Algorithm active for: ${getActiveProfile().name}`;
         try {
-            const [recRes, poolRes] = await Promise.all([
-                fetch("/api/dictionary/recommend", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(getHistory()) }),
-                fetch("/api/dictionary/search?q=")
+            const [recs, pool] = await Promise.all([
+                VVEngine.getRecommendations(getHistory()),
+                VVEngine.search("")
             ]);
-            const recs = await recRes.json(), pool = await poolRes.json();
             const picked = [];
             const addUnique = (item) => { if (item && !picked.some(p => p.id === item.id) && picked.length < 6) picked.push(item); };
             addUnique(recs.find(t => getTier(t) === "Hard") || pool.find(t => getTier(t) === "Hard"));
@@ -648,12 +622,10 @@
         if (searchStatus) searchStatus.textContent = "Searching...";
         let englishQuery = raw;
         if (raw) { const d = await translateText(raw, "en", "auto"); if (d) englishQuery = d; }
-        const res = await fetch(`/api/dictionary/search?${new URLSearchParams({ q: englishQuery, category })}`);
-        const data = await res.json();
+        const data = await VVEngine.search(englishQuery, category);
         data.forEach(t => savedTermCache.set(t.term, t));
         searchResultsSection?.classList.remove("d-none");
-        const note = raw && englishQuery.toLowerCase() !== raw.toLowerCase() ? `Auto-translated "${raw}" → "${englishQuery}" · ` : "";
-        if (searchStatus) searchStatus.textContent = `${note}Found ${data.length} folio(s).`;
+        if (searchStatus) searchStatus.textContent = `Found ${data.length} folio(s).`;
         renderGrid(searchResultsGrid, data);
         await translateCardElements(searchResultsGrid);
         if (data.length && raw) { saveHistory(raw, data[0].category); loadRecs(); }
@@ -933,7 +905,7 @@
     });
     on("vv-export-csv", "click", () => {
         const esc = v => `"${String(v ?? "").replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
-        const h = getHistory(), q = getQuizHistory();
+        const h = getHistory();
         const rows = [["VOLT & VERSE STUDY SHEET", `Profile: ${getActiveProfile().name}`, `Exported: ${new Date().toLocaleString()}`].map(esc), [], ["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(esc)];
         h.forEach((x, i) => { const t = savedTermCache.get(x.query) || {}; rows.push([i + 1, x.query, x.category, t.term ? getTier(t) : "", t.highSchoolDefinition || "", t.professionalDefinition || "", t.technicalFormula || ""].map(esc)); });
         const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
