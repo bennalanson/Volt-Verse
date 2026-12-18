@@ -534,6 +534,31 @@ document.addEventListener("DOMContentLoaded", () => {
                 el.textContent = await translateText(el.dataset.origText, currentLang, "en");
             }));
         }
+
+        // Translate Settings Theme & Timer <select> options
+        const selectIds = ["setTheme", "setQuizSeconds"];
+        for (const id of selectIds) {
+            const sel = document.getElementById(id);
+            if (!sel) continue;
+            await Promise.all(Array.from(sel.options).map(async opt => {
+                if (!opt.dataset.origText) opt.dataset.origText = opt.textContent.trim();
+                opt.textContent = currentLang === "en"
+                    ? opt.dataset.origText
+                    : await translateText(opt.dataset.origText, currentLang, "en");
+            }));
+        }
+
+        // Translate Export buttons (JSON / Excel / CSV / PDF)
+        const exportIds = ["vv-export-json", "vv-export-csv", "vv-export-xlsx", "vv-export-pdf"];
+        await Promise.all(exportIds.map(async id => {
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (!btn.dataset.origText) btn.dataset.origText = btn.textContent.trim();
+            btn.textContent = currentLang === "en"
+                ? btn.dataset.origText
+                : await translateText(btn.dataset.origText, currentLang, "en");
+        }));
+
         const atlasPins = Array.from(document.querySelectorAll(".vv-map-pin"));
         await Promise.all(atlasPins.map(async pin => {
             if (!pin.dataset.origHtml) pin.dataset.origHtml = pin.innerHTML;
@@ -858,13 +883,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // --- History Modal & Profile Switching (with Per-Profile Badge Vault) ---
+    // --- History Modal & Profile Switching (with Full Live Translation & Per-Profile Badge Vault) ---
     async function renderHistoryModal() {
         const profiles = loadProfiles();
         const activeId = getActiveProfileId();
         const selectEl = document.getElementById("historyProfileSelect");
+        const [tFoliosWord, tQuizzesWord] = await Promise.all([tr("folios"), tr("quizzes")]);
         if (selectEl) {
-            selectEl.innerHTML = profiles.map(p => `<option value="${p.id}" ${p.id === activeId ? "selected" : ""}>${p.name} (${(p.history || []).length} folios, ${(p.quizzes || []).length} quizzes)</option>`).join("");
+            const optHtmls = await Promise.all(profiles.map(async p => {
+                const tName = await tr(p.name);
+                return `<option value="${p.id}" ${p.id === activeId ? "selected" : ""}>${tName} (${(p.history || []).length} ${tFoliosWord}, ${(p.quizzes || []).length} ${tQuizzesWord})</option>`;
+            }));
+            selectEl.innerHTML = optHtmls.join("");
         }
 
         const list = getHistory();
@@ -874,11 +904,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const badges = computeEarnedBadges();
         const unlockedCount = badges.filter(b => b.unlocked).length;
-        const [tBadgesTitle, tTrailTitle, tChalTitle, tUnlockedLbl] = await Promise.all([
+        const [
+            tBadgesTitle, tTrailTitle, tChalTitle, tUnlockedLbl,
+            tOpenLbl, tReviewLbl, tScoreLbl, tYoursLbl, tKeyLbl,
+            tNoTrail, tNoChal, tBadgesTranslated
+        ] = await Promise.all([
             tr("Earned Badges & Seals"),
             tr("Reading Trail"),
             tr("Challenges & Reviews"),
-            tr("unlocked")
+            tr("unlocked"),
+            tr("Open"),
+            tr("Review"),
+            tr("Score"),
+            tr("Yours"),
+            tr("Key"),
+            tr("No reading trail in this profile yet."),
+            tr("No completed challenges in this profile yet."),
+            Promise.all(badges.map(async b => ({
+                ...b,
+                tName: await tr(b.name),
+                tDesc: await tr(b.desc)
+            })))
         ]);
 
         const badgeGridHtml = `<div class="mb-3">
@@ -887,49 +933,58 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="small text-muted">${unlockedCount}/${badges.length} ${tUnlockedLbl}</span>
             </div>
             <div class="row g-2">
-                ${badges.map(b => `<div class="col-4 col-sm-3 col-md-2">
-                    <div class="vv-badge-card ${b.unlocked ? "unlocked" : "locked"}" title="${b.desc}">
+                ${tBadgesTranslated.map(b => `<div class="col-4 col-sm-3 col-md-2">
+                    <div class="vv-badge-card ${b.unlocked ? "unlocked" : "locked"}" title="${b.tDesc}">
                         <div class="mb-1">${b.icon}</div>
-                        <div class="fw-bold" style="font-size:0.68rem;line-height:1.15;">${b.name}</div>
-                        <div class="text-muted" style="font-size:0.6rem;">${b.desc}</div>
+                        <div class="fw-bold" style="font-size:0.68rem;line-height:1.15;">${b.tName}</div>
+                        <div class="text-muted" style="font-size:0.6rem;">${b.tDesc}</div>
                     </div>
                 </div>`).join("")}
             </div>
         </div><hr>`;
 
         const readingHtml = list.length
-            ? list.map((h, i) => {
+            ? (await Promise.all(list.map(async (h, i) => {
                 const m = getCardMastery(h.query);
                 const mBadge = m ? `<span class="badge ms-1" style="background:rgba(29,58,45,0.12);color:#1D3A2D;border:1px solid rgba(29,58,45,0.3);font-size:0.7rem;">${m.finished ? "★ " : ""}${m.score}/${m.total}</span>` : "";
+                const [tQuery, tCat] = await Promise.all([tr(h.query), tr(h.category)]);
                 return `<div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
-                <div><strong>${formatMathText(h.query)}</strong>${mBadge}<div class="small text-muted">${h.category} · ${new Date(h.timestamp).toLocaleString()}</div></div>
+                <div><strong>${formatMathText(tQuery)}</strong>${mBadge}<div class="small text-muted">${tCat} · ${new Date(h.timestamp).toLocaleString()}</div></div>
                 <div class="d-flex gap-1">
-                    <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal')).hide();">Open</button>
+                    <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal')).hide();">${tOpenLbl}</button>
                     <button class="btn btn-sm btn-outline-danger py-1 px-2 del-hist-btn" data-idx="${i}" title="Remove item">×</button>
                 </div>
               </div>`;
-            }).join("")
-            : `<p class="text-muted small py-2 mb-0">No reading trail in this profile yet.</p>`;
+            }))).join("")
+            : `<p class="text-muted small py-2 mb-0">${tNoTrail}</p>`;
 
         const challengeHtml = qList.length
-            ? qList.map((q, i) => `<div class="p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
+            ? (await Promise.all(qList.map(async (q, i) => {
+                const tItems = await Promise.all(q.items.map(async it => ({
+                    ...it,
+                    tPrompt: await tr(it.prompt),
+                    tChosen: await tr(it.chosen),
+                    tAnswer: await tr(it.answer)
+                })));
+                return `<div class="p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
                 <div class="d-flex justify-content-between align-items-center">
-                    <div><strong>Score: ${q.score}/${q.total}</strong><div class="small text-muted">${new Date(q.date).toLocaleString()}</div></div>
+                    <div><strong>${tScoreLbl}: ${q.score}/${q.total}</strong><div class="small text-muted">${new Date(q.date).toLocaleString()}</div></div>
                     <div class="d-flex gap-1">
-                        <button class="vv-nav-btn py-1 px-2 toggle-qrev-btn" data-idx="${i}">Review</button>
+                        <button class="vv-nav-btn py-1 px-2 toggle-qrev-btn" data-idx="${i}">${tReviewLbl}</button>
                         <button class="btn btn-sm btn-outline-danger py-1 px-2 del-qhist-btn" data-idx="${i}" title="Delete challenge">×</button>
                     </div>
                 </div>
                 <div class="small mt-2 d-none qrev-panel" id="qrev-${i}">
-                    ${q.items.map((it, k) => `<div class="border-top pt-1 mt-1"><strong>Q${k + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.prompt}<br><span class="text-muted">Yours: ${it.chosen} · Key: ${it.answer}</span></div>`).join("")}
+                    ${tItems.map((it, k) => `<div class="border-top pt-1 mt-1"><strong>Q${k + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.tPrompt}<br><span class="text-muted">${tYoursLbl}: ${it.tChosen} · ${tKeyLbl}: ${it.tAnswer}</span></div>`).join("")}
                 </div>
-              </div>`).join("")
-            : `<p class="text-muted small py-2 mb-0">No completed challenges in this profile yet.</p>`;
+              </div>`;
+            }))).join("")
+            : `<p class="text-muted small py-2 mb-0">${tNoChal}</p>`;
 
         container.innerHTML = `${badgeGridHtml}<h6 class="fw-bold mb-2">${tTrailTitle}</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">${tChalTitle}</h6>${challengeHtml}`;
 
-        container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = () => {
-            if (!confirm("Remove this entry from this profile?")) return;
+        container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = async () => {
+            if (!confirm(await tr("Remove this entry from this profile?"))) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) {
                 const removed = p.history.splice(+btn.dataset.idx, 1)[0];
@@ -937,8 +992,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 saveProfiles(profs); loadRecs(); refreshVisibleCardBadges(); renderHistoryModal();
             }
         });
-        container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = () => {
-            if (!confirm("Delete this challenge record and its review?")) return;
+        container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = async () => {
+            if (!confirm(await tr("Delete this challenge record and its review?"))) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) { p.quizzes.splice(+btn.dataset.idx, 1); saveProfiles(profs); renderHistoryModal(); }
         });
@@ -959,9 +1014,9 @@ document.addEventListener("DOMContentLoaded", () => {
         loadRecs();
         refreshVisibleCardBadges();
     });
-    on("newProfileBtn", "click", () => {
+    on("newProfileBtn", "click", async () => {
         const profiles = loadProfiles();
-        const name = prompt("Name this new history profile:", `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`);
+        const name = prompt(await tr("Name this new history profile:"), `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`);
         if (!name) return;
         const id = `p_${Date.now()}`;
         profiles.push({ id, name: name.trim(), createdAt: new Date().toISOString(), history: [], quizzes: [], mastery: {} });
@@ -971,12 +1026,12 @@ document.addEventListener("DOMContentLoaded", () => {
         loadRecs();
         refreshVisibleCardBadges();
     });
-    on("deleteProfileBtn", "click", () => {
+    on("deleteProfileBtn", "click", async () => {
         const profiles = loadProfiles();
-        if (profiles.length <= 1) { alert("You must keep at least one history profile."); return; }
+        if (profiles.length <= 1) { alert(await tr("You must keep at least one history profile.")); return; }
         const activeId = getActiveProfileId();
         const p = profiles.find(x => x.id === activeId);
-        if (!confirm(`Permanently delete "${p?.name}" and all its history & quizzes?`)) return;
+        if (!confirm(await tr(`Permanently delete "${p?.name}" and all its history & quizzes?`))) return;
         const next = profiles.filter(x => x.id !== activeId);
         saveProfiles(next);
         localStorage.setItem(ACTIVE_PROFILE_KEY, next[0].id);
@@ -1860,9 +1915,18 @@ document.addEventListener("DOMContentLoaded", () => {
     on("launchQuizBtn", "click", openQuizSetup);
     on("vv-open-quiz", "click", openQuizSetup);
 
-    // --- Localized Exports ---
+    // --- Localized & Stylized Exports (JSON / CSV / Excel / PDF with Watermark) ---
+    async function ensureCatalogCached() {
+        try {
+            const fullPool = await VVEngine.search("");
+            fullPool.forEach(t => { if (t && t.term) savedTermCache.set(t.term, t); });
+        } catch { }
+    }
+
     async function getTranslatedExportData() {
+        await ensureCatalogCached();
         const h = getHistory(), q = getQuizHistory();
+        const profileName = await tr(getActiveProfile().name);
         const terms = await Promise.all(h.map(async (x) => {
             const t = savedTermCache.get(x.query) || {};
             const tier = t.term ? getTierLabel(getTier(t)) : "";
@@ -1885,56 +1949,272 @@ document.addEventListener("DOMContentLoaded", () => {
                 answer: await tr(it.answer)
             })))
         })));
-        return { terms, quizzes };
+        return { profileName, terms, quizzes };
     }
 
     on("vv-export-json", "click", async () => {
-        const { terms, quizzes } = await getTranslatedExportData();
-        const blob = new Blob([JSON.stringify({ app: "Volt & Verse", language: currentLang, exportedAt: new Date().toISOString(), activeProfile: getActiveProfile().name, studiedFolios: terms, challengeReviews: quizzes }, null, 2)], { type: "application/json" });
-        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `volt-and-verse-study-pack-${currentLang}-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+        const { profileName, terms, quizzes } = await getTranslatedExportData();
+        const totalQ = quizzes.reduce((s, x) => s + x.total, 0);
+        const totalScore = quizzes.reduce((s, x) => s + x.score, 0);
+        const payload = {
+            "⚡ Volt & Verse": "Sustainable Energy Archive — Stylized Study Pack",
+            signature: "V&V ✦ Ω ☉",
+            metadata: {
+                profile: profileName,
+                language: currentLang,
+                exportedAt: new Date().toLocaleString(),
+                totalFoliosStudied: terms.length,
+                totalChallenges: quizzes.length,
+                accuracy: totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"
+            },
+            studiedFolios: terms.map((t, i) => ({
+                no: i + 1,
+                term: t.term,
+                hall: t.category,
+                tier: t.tier,
+                highSchool: t.hs || "—",
+                professional: t.pro || "—",
+                formula: t.formula || "—"
+            })),
+            challengeReviews: quizzes
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `volt-and-verse-study-pack-${currentLang}-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
     });
+
     on("vv-export-csv", "click", async () => {
         const esc = v => `"${String(v ?? "").replace(/\r?\n/g, " ").replace(/"/g, '""')}"`;
-        const { terms } = await getTranslatedExportData();
+        const { profileName, terms } = await getTranslatedExportData();
+        const title = await tr("VOLT & VERSE — SUSTAINABLE ENERGY ARCHIVE");
         const headers = await Promise.all(["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(tr));
-        const rows = [[await tr("VOLT & VERSE STUDY SHEET"), `${await tr("Profile")}: ${getActiveProfile().name}`, `${await tr("Exported")}: ${new Date().toLocaleString()}`].map(esc), [], headers.map(esc)];
-        terms.forEach((t, i) => { rows.push([i + 1, t.term, t.category, t.tier, t.hs, t.pro, t.formula].map(esc)); });
+        const rows = [
+            [`⚡ ${title}`].map(esc),
+            [`${await tr("Profile")}: ${profileName}`, `${await tr("Language")}: ${currentLang}`, `${await tr("Exported")}: ${new Date().toLocaleString()}`, `${await tr("Folios")}: ${terms.length}`].map(esc),
+            [],
+            headers.map(esc)
+        ];
+        terms.forEach((t, i) => {
+            rows.push([i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"].map(esc));
+        });
+        rows.push([]);
+        rows.push([`✦ Volt & Verse (${profileName}) · Ω ☉`].map(esc));
         const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
-        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" })); a.download = `volt-and-verse-${currentLang}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+        a.download = `volt-and-verse-${currentLang}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
     });
+
     on("vv-export-xlsx", "click", async () => {
         if (typeof XLSX === "undefined") { alert("Excel library is still loading. Try again shortly."); return; }
-        const { terms, quizzes } = await getTranslatedExportData();
+        const { profileName, terms, quizzes } = await getTranslatedExportData();
         const totalQ = quizzes.reduce((s, x) => s + x.total, 0), totalScore = quizzes.reduce((s, x) => s + x.score, 0);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-            [await tr("Volt & Verse — Offline Workbook")],
-            [await tr("Profile"), getActiveProfile().name],
+
+        const sumSheet = XLSX.utils.aoa_to_sheet([
+            [`⚡ ${await tr("Volt & Verse — Offline Workbook")}`],
+            [`✦ ${await tr("Sustainable Energy Archive")}`],
+            [],
+            [await tr("Profile"), profileName],
             [await tr("Language"), currentLang],
             [await tr("Exported"), new Date().toLocaleString()],
             [await tr("Folios"), terms.length],
             [await tr("Challenges"), quizzes.length],
-            [await tr("Accuracy"), totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"]
-        ]), "Summary");
+            [await tr("Accuracy"), totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"],
+            [],
+            ["", "Volt & Verse · V&V ✦ Ω ☉"]
+        ]);
+        sumSheet["!cols"] = [{ wch: 24 }, { wch: 42 }];
+        XLSX.utils.book_append_sheet(wb, sumSheet, "Summary");
+
         const fHdr = await Promise.all(["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(tr));
-        const fs = XLSX.utils.aoa_to_sheet([fHdr, ...terms.map((t, i) => [i + 1, t.term, t.category, t.tier, t.hs, t.pro, t.formula])]);
-        fs["!cols"] = [{ wch: 4 }, { wch: 24 }, { wch: 18 }, { wch: 12 }, { wch: 42 }, { wch: 42 }, { wch: 24 }];
+        const fs = XLSX.utils.aoa_to_sheet([
+            [`⚡ Volt & Verse — ${profileName}`],
+            [],
+            fHdr,
+            ...terms.map((t, i) => [i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"]),
+            [],
+            ["", `✦ Volt & Verse · V&V ✦ Ω ☉`]
+        ]);
+        fs["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 18 }, { wch: 13 }, { wch: 46 }, { wch: 46 }, { wch: 24 }];
         XLSX.utils.book_append_sheet(wb, fs, "Studied Folios");
+
         const qHdr = await Promise.all(["Date", "Score", "Q#", "Topic", "Result", "Prompt", "Your Answer", "Correct Key"].map(tr));
         const okTxt = await tr("CORRECT"), badTxt = await tr("INCORRECT");
-        const qs = XLSX.utils.aoa_to_sheet([qHdr, ...quizzes.flatMap(x => x.items.map((it, idx) => [new Date(x.date).toLocaleString(), `${x.score}/${x.total}`, idx + 1, it.topic, it.correct ? okTxt : badTxt, it.prompt, it.chosen, it.answer]))]);
-        qs["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 5 }, { wch: 20 }, { wch: 12 }, { wch: 42 }, { wch: 20 }, { wch: 20 }];
+        const qs = XLSX.utils.aoa_to_sheet([
+            [`⚡ Volt & Verse — ${profileName}`],
+            [],
+            qHdr,
+            ...quizzes.flatMap(x => x.items.map((it, idx) => [new Date(x.date).toLocaleString(), `${x.score}/${x.total}`, idx + 1, it.topic, it.correct ? okTxt : badTxt, it.prompt, it.chosen, it.answer]))
+        ]);
+        qs["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 5 }, { wch: 22 }, { wch: 12 }, { wch: 44 }, { wch: 22 }, { wch: 22 }];
         XLSX.utils.book_append_sheet(wb, qs, "Challenge Reviews");
+
         XLSX.writeFile(wb, `volt-and-verse-workbook-${currentLang}-${new Date().toISOString().slice(0, 10)}.xlsx`);
     });
+
     on("vv-export-pdf", "click", async () => {
         const win = window.open("", "_blank"); if (!win) return;
-        const { terms, quizzes } = await getTranslatedExportData();
+        const { profileName, terms, quizzes } = await getTranslatedExportData();
         const hsLbl = await tr("HS"), proLbl = await tr("Pro"), yoursLbl = await tr("Yours"), keyLbl = await tr("Key");
-        const foliosHtml = terms.map((t, i) => `<div class="folio"><strong>${i + 1}. ${t.term}</strong> <span class="tag">${t.category}</span><p><strong>${hsLbl}:</strong> ${t.hs || "—"} | <strong>${proLbl}:</strong> ${t.pro || "—"}</p></div>`).join("") || `<p>${await tr("No folios yet.")}</p>`;
-        const quizHtml = quizzes.map(x => `<div class="folio"><strong>Challenge (${new Date(x.date).toLocaleString()}) — ${x.score}/${x.total}</strong><ul>${x.items.map((it, i) => `<li>Q${i + 1} (${it.correct ? "✓" : "✗"}): ${it.prompt} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul></div>`).join("") || `<p>${await tr("No challenges yet.")}</p>`;
         const s1 = await tr("I. Studied Folios"), s2 = await tr("II. Challenge Reviews");
-        win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Volt & Verse</title><style>@page{size:A4;margin:12mm;}body{font-family:Georgia,serif;font-size:8.8pt;line-height:1.35;color:#1C2620;}h1{font-size:14pt;margin:0;color:#1D3A2D;border-bottom:2px solid #1D3A2D;padding-bottom:4px;}h2{font-size:10pt;color:#1D3A2D;margin:10px 0 4px;border-bottom:1px solid #9C7A4C;}.folio{border:0.7pt solid #C8BFA9;border-left:2.5pt solid #853A2B;padding:5px 8px;margin-bottom:5px;background:#FAF8F3;break-inside:avoid;}.tag{font-size:7.5pt;color:#853A2B;}p{margin:2px 0;}ul{margin:3px 0;padding-left:16px;}</style></head><body><h1>Volt & Verse — ${getActiveProfile().name}</h1><h2>${s1}</h2>${foliosHtml}<h2>${s2}</h2>${quizHtml}<script>window.print();<\/script></body></html>`);
+        const exportedLbl = await tr("Exported");
+        const chalWord = await tr("Challenge");
+
+        const foliosHtml = terms.map((t, i) => `
+            <div class="folio">
+                <div class="folio-head">
+                    <strong>${i + 1}. ${formatMathText(t.term)}</strong>
+                    <span class="tag">${t.category}${t.tier ? ` · ${t.tier}` : ""}</span>
+                </div>
+                <p><strong>${hsLbl}:</strong> ${formatMathText(t.hs || "—")}</p>
+                <p><strong>${proLbl}:</strong> ${formatMathText(t.pro || "—")}</p>
+                ${t.formula ? `<p class="formula"><strong>ƒ:</strong> ${formatMathText(t.formula)}</p>` : ""}
+            </div>`).join("") || `<p>${await tr("No folios yet.")}</p>`;
+
+        const quizHtml = quizzes.map(x => `
+            <div class="folio">
+                <div class="folio-head">
+                    <strong>${chalWord} (${new Date(x.date).toLocaleString()})</strong>
+                    <span class="score-pill">${x.score}/${x.total}</span>
+                </div>
+                <ul>${x.items.map((it, i) => `<li><strong>Q${i + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.prompt} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul>
+            </div>`).join("") || `<p>${await tr("No challenges yet.")}</p>`;
+
+        // Volt & Verse characteristic bottom-right emblem watermark (repeats on every printed page)
+        const watermarkSvg = `
+            <svg class="vv-watermark-seal" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="60" cy="60" r="54" fill="none" stroke="#1D3A2D" stroke-width="2.5"/>
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#9C7A4C" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <polygon points="66,22 40,66 58,66 52,98 80,54 62,54" fill="#1D3A2D"/>
+                <text x="60" y="109" text-anchor="middle" font-family="Georgia,serif" font-size="9" font-weight="bold" letter-spacing="2" fill="#853A2B">V & V</text>
+            </svg>`;
+
+        win.document.write(`<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Volt & Verse — ${profileName}</title>
+<style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body {
+        margin: 0;
+        padding: 16mm 14mm 18mm 14mm;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 8.8pt;
+        line-height: 1.38;
+        color: #1C2620;
+        background: #FAF8F3;
+    }
+    .doc-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2.2px solid #1D3A2D;
+        padding-bottom: 6px;
+        margin-bottom: 10px;
+    }
+    .doc-header h1 {
+        font-size: 14.5pt;
+        margin: 0;
+        color: #1D3A2D;
+        letter-spacing: 0.3px;
+    }
+    .doc-meta {
+        font-size: 7.4pt;
+        color: #6B4E23;
+        text-align: right;
+    }
+    h2 {
+        font-size: 10pt;
+        color: #1D3A2D;
+        margin: 12px 0 6px;
+        border-bottom: 1px solid #9C7A4C;
+        padding-bottom: 2px;
+        letter-spacing: 0.3px;
+    }
+    .folio {
+        border: 0.8pt solid #C8BFA9;
+        border-left: 3pt solid #853A2B;
+        border-radius: 3px;
+        padding: 6px 9px;
+        margin-bottom: 6px;
+        background: #FFFFFF;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+    .folio-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        margin-bottom: 3px;
+    }
+    .tag {
+        font-size: 7.2pt;
+        color: #853A2B;
+        background: rgba(133, 58, 43, 0.08);
+        border: 0.6pt solid rgba(133, 58, 43, 0.25);
+        padding: 1px 6px;
+        border-radius: 10px;
+        white-space: nowrap;
+    }
+    .score-pill {
+        font-size: 7.4pt;
+        font-weight: bold;
+        color: #1D3A2D;
+        background: rgba(29, 58, 45, 0.1);
+        padding: 1px 7px;
+        border-radius: 10px;
+    }
+    p { margin: 2px 0; }
+    .formula { font-family: "Courier New", monospace; font-size: 8pt; color: #1D3A2D; }
+    ul { margin: 3px 0; padding-left: 16px; }
+    .vv-watermark-seal {
+        position: fixed;
+        right: 12mm;
+        bottom: 10mm;
+        width: 24mm;
+        height: 24mm;
+        opacity: 0.14;
+        pointer-events: none;
+        z-index: 999;
+    }
+    .vv-running-footer {
+        position: fixed;
+        left: 14mm;
+        right: 40mm;
+        bottom: 7mm;
+        font-size: 7pt;
+        color: #7a6f5d;
+        border-top: 0.6pt solid #d8cfb8;
+        padding-top: 3px;
+        display: flex;
+        justify-content: space-between;
+    }
+</style>
+</head>
+<body>
+    ${watermarkSvg}
+    <div class="vv-running-footer">
+        <span>⚡ Volt & Verse — ${profileName}</span>
+        <span>${exportedLbl}: ${new Date().toLocaleDateString()} · V&V ✦ Ω ☉</span>
+    </div>
+    <div class="doc-header">
+        <h1>⚡ Volt & Verse — ${profileName}</h1>
+        <div class="doc-meta">${exportedLbl}: ${new Date().toLocaleString()}<br>Lang: ${currentLang.toUpperCase()}</div>
+    </div>
+    <h2>${s1}</h2>
+    ${foliosHtml}
+    <h2>${s2}</h2>
+    ${quizHtml}
+    <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
+</body>
+</html>`);
         win.document.close();
     });
 
