@@ -714,3 +714,60 @@ body.theme-archive .vv-manuscript-frame {
     border: 1px solid rgba(156, 122, 76, 0.25);
     border-left: 4px solid var(--vv-rubric);
 }
+
+/* Restore Daily Challenge ⚔ watermark visibility */
+.challenge-card {
+    position: relative;
+    overflow: hidden;
+}
+.challenge-card .vv-watermark {
+    color: rgba(234, 228, 216, 0.14) !important;
+    font-size: 6.5rem;
+    right: 14px;
+    bottom: -8px;
+    z-index: 0;
+    pointer-events: none;
+}
+.challenge-card .vv-card-body {
+    position: relative;
+    z-index: 1;
+}
+
+/* True 3D Flipping Flashcards */
+.vv-fc-stage {
+    perspective: 1000px;
+    width: 100%;
+    height: 240px;
+    cursor: pointer;
+    margin: 0 auto;
+}
+.vv-fc-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+    transform-style: preserve-3d;
+}
+.vv-fc-card.flipped {
+    transform: rotateY(180deg);
+}
+.vv-fc-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 1.25rem;
+    border-radius: 12px;
+    border: 1px solid var(--vv-border, #c8bfa9);
+    background: var(--vv-surface, #faf8f3);
+    overflow-y: auto;
+}
+.vv-fc-back {
+    transform: rotateY(180deg);
+    text-align: left;
+    justify-content: center;
+} 
