@@ -1053,3 +1053,22 @@ html, body {
         padding-bottom: 6px !important;
     }
 }
+
+/* Desktop / Laptop: place filter pills inline beside "Recommended Folios" */
+@media (min-width: 768px) {
+    .vv-recs-header-row {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        flex-wrap: nowrap !important;
+        gap: 16px !important;
+    }
+    .vv-recs-header-row #vvProgressFilterBar {
+        margin-bottom: 0 !important;
+        margin-right: auto !important;
+    }
+    .vv-recs-header-row #recsProfileHint {
+        white-space: nowrap !important;
+        margin-left: auto !important;
+    }
+}
