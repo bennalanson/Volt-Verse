@@ -881,15 +881,15 @@ body.theme-archive .vv-manuscript-frame {
 }
 
 /* ==========================================================
-   Mobile Layout Fix — Zero Overlap (Portrait & Landscape)
+   Mobile Layout Fix — Desktop Untouched, Zero Overlap on Mobile
    ========================================================== */
 
 html, body {
-    overflow-x: hidden !important;
+    overflow-x: hidden;
     -webkit-text-size-adjust: 100%;
 }
 
-/* Global safety: prevent cards/boxes from clipping or overlapping */
+/* Global text-wrap safety only (no height/margin overrides for desktop) */
 .vv-card,
 .vv-card-body,
 .vv-section-block,
@@ -897,52 +897,31 @@ html, body {
     min-width: 0;
     overflow-wrap: break-word;
     word-wrap: break-word;
-    height: auto !important;
-    max-height: none !important;
 }
 
 /* --- Portrait Mobile (vertical, ≤ 600px) --- */
 @media (max-width: 600px) {
-    /* 1. Stop the Daily Topic card from sliding over the green Daily Challenge header */
+    /* 1. Keep Daily Challenge title & green box cleanly separated from Card of the Day */
     #dailyTopicCard,
-    #dailyTopicCard.vv-card,
-    .vv-card.h-100 {
+    #dailyTopicCard.vv-card {
         position: relative !important;
         top: auto !important;
         margin-top: 12px !important;
-        margin-bottom: 16px !important;
+        margin-bottom: 14px !important;
         transform: none !important;
         z-index: 1 !important;
-        clear: both !important;
+        height: auto !important;
     }
 
-    /* 2. Force the green Daily Challenge box & its title to expand cleanly above it */
     #dailyChallengeDateBadge,
     [id*="dailyChallenge"],
-    [class*="daily-challenge"],
-    [class*="hero"],
-    header,
-    .vv-hero-banner {
+    [class*="daily-challenge"] {
         position: relative !important;
         height: auto !important;
         min-height: 0 !important;
         overflow: visible !important;
         z-index: 2 !important;
-        margin-bottom: 12px !important;
-        padding-bottom: 14px !important;
-    }
-
-    /* Remove any negative margins pushing adjacent sections together */
-    main > section,
-    .container > .row,
-    .container > div {
-        margin-top: 0 !important;
-    }
-
-    /* 3. Clean vertical stacking for headers, badges, and buttons */
-    .d-flex.justify-content-between {
-        flex-wrap: wrap !important;
-        gap: 8px !important;
+        margin-bottom: 8px !important;
     }
 
     #dailyChallengeDateBadge {
@@ -952,6 +931,12 @@ html, body {
         font-size: 0.78rem !important;
         line-height: 1.3 !important;
         white-space: normal !important;
+    }
+
+    /* 2. Clean vertical stacking for headers, badges, and buttons */
+    .d-flex.justify-content-between {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
     }
 
     /* Top navigation / menu bar buttons */
@@ -969,7 +954,7 @@ html, body {
         padding: 6px 10px !important;
     }
 
-    /* 4. Card typography & spacing */
+    /* 3. Card typography & spacing */
     .vv-card-body {
         padding: 14px !important;
     }
@@ -986,7 +971,7 @@ html, body {
         flex-shrink: 0;
     }
 
-    /* 5. Progress filter bar: neat 2x2 grid on vertical phones */
+    /* 4. Progress filter bar: neat 2x2 grid on vertical phones */
     #vvProgressFilterBar {
         display: grid !important;
         grid-template-columns: 1fr 1fr;
@@ -998,7 +983,7 @@ html, body {
         text-align: center;
     }
 
-    /* 6. Section minimap & formulas scroll horizontally without widening the page */
+    /* 5. Section minimap & formulas scroll horizontally without widening the page */
     .vv-minimap {
         display: flex !important;
         flex-wrap: nowrap !important;
@@ -1018,7 +1003,7 @@ html, body {
         padding-bottom: 4px;
     }
 
-    /* 7. Modals fit neatly on vertical phones */
+    /* 6. Modals fit neatly on vertical phones */
     .modal-dialog {
         margin: 8px !important;
         max-width: calc(100vw - 16px) !important;
@@ -1039,6 +1024,13 @@ html, body {
         margin-top: 10px !important;
         transform: none !important;
         z-index: 1 !important;
+    }
+    #dailyChallengeDateBadge,
+    [id*="dailyChallenge"],
+    [class*="daily-challenge"] {
+        position: relative !important;
+        z-index: 2 !important;
+        margin-bottom: 8px !important;
     }
     .modal-dialog {
         margin: 6px auto !important;
