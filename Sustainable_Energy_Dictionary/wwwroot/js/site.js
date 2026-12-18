@@ -1,8 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
     const LANG_KEY = "vv_lang_pref_v1";
     const NOTES_KEY = "vv_card_notes_v1";
-    const GLOBAL_PERKS_KEY = "vv_global_perks_v1"; // Deepest persistent layer across ALL history profiles
-    const SEEN_BADGES_KEY = "vv_seen_badges_v1";   // Tracks already-notified badges so toasts only fire once per unlock
+    const GLOBAL_PERKS_KEY = "vv_global_perks_v1";
+    const SEEN_BADGES_KEY = "vv_seen_badges_v1";
 
     let currentLevel = "HighSchool";
     let currentTier = "all";
@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (el) el.addEventListener(evt, fn);
     };
 
-    // --- Deep Global Perks Store (Cross-History: survives new profiles & clearing history) ---
+    // --- Deep Global Perks Store (Cross-History) ---
     function loadGlobalPerks() {
         try {
             const p = JSON.parse(localStorage.getItem(GLOBAL_PERKS_KEY) || "{}");
@@ -55,7 +55,6 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(arr));
     }
 
-    // Category-specific cross-history background themes unlocked by completing each category
     const CATEGORY_THEMES = {
         "Solar": { id: "cat-solar", label: "Helios Gold (Solar)", className: "theme-cat-solar", bg: "radial-gradient(circle at top right, #fff3d1, #f6ead0 48%, #efe0be)" },
         "Wind": { id: "cat-wind", label: "Zephyr Sage (Wind)", className: "theme-cat-wind", bg: "radial-gradient(circle at top left, #e6f2ec, #e9efe9 50%, #dae5dc)" },
@@ -83,7 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^([A-Za-z0-9+\-]+)/g, "$1<sup>$2</sup>");
 
-    // --- Inject CSS for Atlas clouds, Badges, Toasts, Stylized Popups & Cross-History Themes ---
+    // --- Inject CSS for Atlas clouds, Badges, Toasts, Stylized Popups, Mastery Seal & Themes ---
     if (!document.getElementById("vv-atlas-badge-styles")) {
         const st = document.createElement("style");
         st.id = "vv-atlas-badge-styles";
@@ -95,6 +94,48 @@ document.addEventListener("DOMContentLoaded", () => {
             .vv-atlas-cloud { animation: vvCloudDrift 18s ease-in-out infinite; }
             .vv-atlas-cloud.slow { animation-duration: 26s; }
             body.no-motion .vv-atlas-cloud { animation: none !important; }
+
+            /* Aesthetic Mastery Seal & Card Border */
+            .vv-card.vv-mastered {
+                border-color: #9C7A4C !important;
+                box-shadow: 0 6px 22px rgba(156, 122, 76, 0.16), inset 0 0 0 1px rgba(156, 122, 76, 0.28);
+            }
+            .vv-mastery-seal {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 10px 3px 6px;
+                border-radius: 999px;
+                background: linear-gradient(135deg, #233B2E 0%, #15251C 100%);
+                color: #F4E9D2;
+                border: 1px solid #C5A059;
+                box-shadow: 0 2px 8px rgba(21, 37, 28, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+                font-size: 0.7rem;
+                font-weight: 700;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                line-height: 1;
+            }
+            .vv-mastery-seal .vv-seal-crest {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 18px;
+                height: 18px;
+                border-radius: 50%;
+                background: radial-gradient(circle at 30% 30%, #F0D9A8, #9C7A4C);
+                color: #1A241E;
+                font-size: 0.68rem;
+                font-weight: 800;
+            }
+            .vv-mastery-seal .vv-seal-score {
+                padding-left: 6px;
+                margin-left: 1px;
+                border-left: 1px solid rgba(197, 160, 89, 0.45);
+                color: #E8CFA0;
+                font-variant-numeric: tabular-nums;
+            }
+
             .vv-badge-card { background: var(--vv-surface-soft); border: 1px solid var(--vv-border); border-radius: 10px; padding: 10px 6px; text-align: center; transition: transform .18s ease, opacity .18s ease, box-shadow .18s ease; height: 100%; }
             .vv-badge-card.locked { opacity: 0.42; filter: grayscale(0.85); }
             .vv-badge-card.unlocked { border-color: #9C7A4C; box-shadow: 0 2px 8px rgba(156,122,76,0.16); }
@@ -103,24 +144,20 @@ document.addEventListener("DOMContentLoaded", () => {
             .vv-badge-perk-tag { font-size: 0.56rem; display: inline-block; margin-top: 3px; padding: 1px 5px; border-radius: 6px; background: rgba(156,122,76,0.16); color: #6B4E23; font-weight: 600; }
             .vv-badge-card.sovereign .vv-badge-perk-tag { background: rgba(212,175,55,0.25); color: #f7d97a; }
 
-            /* Achievement Toast Container (Responsive Vertical & Horizontal Mobile) */
             #vv-toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1095; display: flex; flex-direction: column; gap: 10px; max-width: min(360px, calc(100vw - 32px)); pointer-events: none; }
             .vv-ach-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; background: var(--vv-surface, #FAF8F3); color: var(--vv-ink, #1C2620); border: 1.5px solid #9C7A4C; border-left: 5px solid #853A2B; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 28px rgba(28,38,32,0.22); transform: translateY(20px); opacity: 0; transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .28s ease; }
             .vv-ach-toast.show { transform: translateY(0); opacity: 1; }
             .vv-ach-toast.sovereign { background: linear-gradient(135deg, #171d19, #2c2516); color: #f9ebc3; border-color: #d4af37; border-left-color: #d4af37; }
             @media (max-width: 576px) { #vv-toast-container { bottom: 14px; right: 14px; left: 14px; max-width: none; } }
 
-            /* Stylized Confirmation / Prompt Dialog */
             #vvDialogBackdrop { position: fixed; inset: 0; background: rgba(20, 26, 22, 0.56); backdrop-filter: blur(3px); z-index: 1100; display: none; align-items: center; justify-content: center; padding: 16px; }
             #vvDialogBackdrop.open { display: flex; }
             .vv-dialog-box { width: 100%; max-width: 420px; background: var(--vv-surface, #FAF8F3); color: var(--vv-ink, #1C2620); border: 1.5px solid #9C7A4C; border-radius: 14px; padding: 20px; box-shadow: 0 18px 42px rgba(0,0,0,0.28); font-family: inherit; }
             .vv-dialog-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-size: 1.25rem; margin-bottom: 6px; color: var(--vv-accent, #1D3A2D); }
             .vv-dialog-msg { font-size: 0.92rem; line-height: 1.45; margin-bottom: 14px; }
 
-            /* Category Finisher Cross-History Backgrounds */
             ${catThemeCss}
 
-            /* Ultimate Sovereign of Volt & Verse Theme (Premium Obsidian & Gilded Gold) */
             body.theme-sovereign {
                 --vv-surface: #181e1b;
                 --vv-surface-soft: #222925;
@@ -152,7 +189,6 @@ document.addEventListener("DOMContentLoaded", () => {
         document.head.appendChild(st);
     }
 
-    // --- Seamless Achievement Toast Notification System ---
     function ensureToastContainer() {
         let c = document.getElementById("vv-toast-container");
         if (!c) {
@@ -195,7 +231,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }, badge.isSovereign ? 7500 : 5000);
     }
 
-    // --- Stylized Translatable Dialog (replaces browser alert/confirm/prompt) ---
     function ensureDialogDom() {
         let el = document.getElementById("vvDialogBackdrop");
         if (!el) {
@@ -254,7 +289,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // --- Atlas Map Enhancer (Carved Bay, Guildhall, Nuclear Citadel, 3 Tree Types, Extra Ships, Drifting Clouds) ---
+    // --- Atlas Map Enhancer ---
     function enhanceAtlasMap() {
         const world = document.getElementById("atlasWorld");
         if (!world || document.getElementById("vv-atlas-enhancements")) return;
@@ -338,7 +373,6 @@ document.addEventListener("DOMContentLoaded", () => {
         world.appendChild(overlay);
     }
 
-    // Numerical inverse solver (secant method) so ANY formula can solve for a missing input variable
     function solveForInput(sim, knownVals, solveId, targetGoal) {
         const baseInp = sim.inputs.find(i => i.id === solveId);
         const def = baseInp && Number.isFinite(baseInp.def) && baseInp.def !== 0 ? Math.abs(baseInp.def) : 10;
@@ -362,7 +396,226 @@ document.addEventListener("DOMContentLoaded", () => {
         return Number.isFinite(f1) && Math.abs(f1) < Math.max(1e-2, Math.abs(targetGoal) * 0.05) ? x1 : NaN;
     }
 
-    // --- Helper: Build a weighty conceptual cause-effect MCQ unique to each card ---
+    // --- Conceptual Physics / Chemistry Bank for Questions E & F (Q5 & Q6) ---
+    const CONCEPTUAL_BANK = {
+        "Solar": {
+            e: {
+                prompt: "What physical mechanism allows a silicon solar cell to create voltage without moving parts?",
+                choices: [
+                    "Photons excite electrons across the bandgap, and the p–n junction electric field separates the charges",
+                    "Sunlight heats water inside the wafer to spin microscopic turbines",
+                    "Magnetic fields from sunlight induce alternating current directly in glass",
+                    "Nuclear fission splits silicon atoms to release heat"
+                ],
+                answer: 0,
+                explain: "Incoming photons with energy $E \\ge E_g$ create electron–hole pairs; the built-in field at the p–n junction separates them to drive current."
+            },
+            f: {
+                prompt: "Why does a solar panel's open-circuit voltage drop slightly on a very hot summer afternoon?",
+                choices: [
+                    "Higher temperature shrinks the semiconductor bandgap and increases reverse saturation current",
+                    "Photons lose half their energy traveling through warm air",
+                    "The glass turns opaque above 30°C",
+                    "Aluminum frames absorb all electrons when heated"
+                ],
+                answer: 0,
+                explain: "Thermal agitation boosts carrier recombination (higher $I_0$), lowering $V_{oc}$ even if irradiance stays constant."
+            }
+        },
+        "Wind": {
+            e: {
+                prompt: "Why can no wind turbine ever capture 100% of the wind's kinetic energy (the Betz limit)?",
+                choices: [
+                    "Air must keep moving behind the blades to leave space for incoming wind",
+                    "Air friction always melts the blade tips above 50% efficiency",
+                    "Gravity cancels out half of horizontal wind flow",
+                    "Magnets in the generator repel wind molecules"
+                ],
+                answer: 0,
+                explain: "Stopping air completely stalls flow through the rotor disk, capping ideal extraction at $16/27 \\approx 59.3\\%$."
+            },
+            f: {
+                prompt: "If wind speed doubles, how does the theoretical power available to a turbine change?",
+                choices: [
+                    "It increases by a factor of 8 ($P \\propto v^3$)",
+                    "It doubles ($P \\propto v$)",
+                    "It quadruples ($P \\propto v^2$)",
+                    "It stays the same because blade area is fixed"
+                ],
+                answer: 0,
+                explain: "Kinetic energy scales with $v^2$ and mass flow rate scales with $v$, so available power scales with $v^3$."
+            }
+        },
+        "Grid Storage": {
+            e: {
+                prompt: "During charging in a lithium-ion battery, what happens chemically to the lithium ions?",
+                choices: [
+                    "They de-intercalate from the cathode and migrate through the electrolyte into the anode",
+                    "They evaporate into hydrogen gas and vent out",
+                    "They fuse with carbon to form permanent diamond crystals",
+                    "They flow through the external wire alongside electrons"
+                ],
+                answer: 0,
+                explain: "Ions move internally through the electrolyte while electrons travel externally through the charger circuit."
+            },
+            f: {
+                prompt: "Why does fast-charging at freezing temperatures risk damaging lithium-ion cells?",
+                choices: [
+                    "Slower ion diffusion causes metallic lithium plating on the anode surface",
+                    "The electrolyte boils below 0°C",
+                    "Copper foils turn into insulators in the cold",
+                    "Electrons stop moving inside metallic wires"
+                ],
+                answer: 0,
+                explain: "Plated lithium reduces usable capacity and can grow dendrites that pierce the separator."
+            }
+        },
+        "Hydrogen": {
+            e: {
+                prompt: "In water electrolysis, which reaction happens at the cathode (negative electrode)?",
+                choices: [
+                    "Reduction of water/protons to produce hydrogen gas ($H_2$)",
+                    "Oxidation of water to release nitrogen gas ($N_2$)",
+                    "Combustion of oxygen to form liquid methane",
+                    "Splitting of water nuclei into helium"
+                ],
+                answer: 0,
+                explain: "Electrons supplied at the cathode reduce $H^+$ ions (or $H_2O$) to $H_2$, while $O_2$ evolves at the anode."
+            },
+            f: {
+                prompt: "What is the main thermodynamic reason green hydrogen has lower round-trip efficiency than batteries?",
+                choices: [
+                    "Every conversion step (electrolysis, compression, fuel cell) incurs irreversible energy losses as heat",
+                    "Hydrogen molecules lose mass over time",
+                    "Water molecules are heavier than electrons",
+                    "Fuel cells violate conservation of energy"
+                ],
+                answer: 0,
+                explain: "Multiplying efficiencies across electrolysis, compression/storage, and fuel cell yields roughly 30–35% round-trip."
+            }
+        },
+        "Nuclear & Fusion": {
+            e: {
+                prompt: "Where does the energy released in both nuclear fission and fusion ultimately come from?",
+                choices: [
+                    "A tiny mass defect converted to energy according to $E = mc^2$",
+                    "Breaking covalent chemical bonds between outer electrons",
+                    "Friction between spinning protons and neutrons",
+                    "Burning leftover uranium atoms in oxygen"
+                ],
+                answer: 0,
+                explain: "Products have slightly less total mass than reactants; the difference becomes kinetic energy of particles."
+            },
+            f: {
+                prompt: "Why does nuclear fusion require temperatures far hotter than the core of the Sun in terrestrial reactors?",
+                choices: [
+                    "To give positively charged nuclei enough kinetic energy to overcome electrostatic (Coulomb) repulsion",
+                    "To melt magnetic containment coils into plasma",
+                    "To boil heavy water into steam before reacting",
+                    "To strip neutrons off helium atoms"
+                ],
+                answer: 0,
+                explain: "Without solar gravitational pressure, reactors need higher thermal speeds so nuclei reach strong-force range."
+            }
+        },
+        "Geothermal": {
+            e: {
+                prompt: "What drives the steady heat flux inside Earth's crust that geothermal plants tap into?",
+                choices: [
+                    "Primordial heat from Earth's formation and ongoing radioactive decay of isotopes like U, Th, and K",
+                    "Daily sunlight absorbed by topsoil and oceans",
+                    "Chemical combustion of underground coal seams",
+                    "Tidal friction from the atmosphere alone"
+                ],
+                answer: 0,
+                explain: "Both residual accretion heat and radiogenic decay sustain deep crustal temperature gradients."
+            },
+            f: {
+                prompt: "Why do binary-cycle geothermal plants use a secondary working fluid instead of steam directly?",
+                choices: [
+                    "The secondary fluid has a lower boiling point, allowing power generation from cooler reservoirs",
+                    "Water cannot transfer heat through metal pipes",
+                    "Secondary fluids eliminate the need for a condenser",
+                    "They increase the temperature of the underground rock"
+                ],
+                answer: 0,
+                explain: "Organic Rankine cycle fluids vaporize at lower temperatures than water, unlocking moderate-temperature fields."
+            }
+        },
+        "Hydro & Marine": {
+            e: {
+                prompt: "In a hydroelectric dam, what is the primary energy conversion sequence?",
+                choices: [
+                    "Gravitational potential energy → kinetic energy of flowing water → mechanical rotation → electrical energy",
+                    "Thermal energy → chemical energy → electrical energy",
+                    "Magnetic energy → gravitational potential energy → sound",
+                    "Radiant energy → nuclear binding energy → electricity"
+                ],
+                answer: 0,
+                explain: "Available power scales directly with hydraulic head ($H$) and flow rate ($Q$): $P = \\eta \\rho g Q H$."
+            },
+            f: {
+                prompt: "Why does pumped-hydro storage remain the largest form of grid-scale energy storage worldwide?",
+                choices: [
+                    "High round-trip efficiency (~70–80%), very long lifespan, and massive energy capacity",
+                    "Water has zero density and flows uphill naturally",
+                    "It requires no land or elevation difference",
+                    "It converts salt directly into lithium"
+                ],
+                answer: 0,
+                explain: "Moving bulk water between two elevations avoids chemical degradation over decades of cycling."
+            }
+        },
+        "Grid Physics": {
+            e: {
+                prompt: "In an AC power grid, what physically happens if electricity demand suddenly exceeds generation?",
+                choices: [
+                    "Grid frequency drops below nominal (50/60 Hz) as generators slow down under load",
+                    "Grid frequency doubles instantly",
+                    "All transmission lines reverse their magnetic polarity permanently",
+                    "Voltage automatically jumps to infinity"
+                ],
+                answer: 0,
+                explain: "Spinning generators trade rotational kinetic energy to supply the deficit, causing frequency to fall."
+            },
+            f: {
+                prompt: "Why do long-distance transmission lines operate at very high voltages?",
+                choices: [
+                    "To minimize current for the same power, sharply reducing $I^2 R$ resistive heat losses",
+                    "To make electrons travel faster than the speed of light",
+                    "To eliminate the need for transformers",
+                    "To prevent lightning from striking towers"
+                ],
+                answer: 0,
+                explain: "Because $P = VI$, stepping voltage up by $10\\times$ cuts current by $10\\times$ and line losses by $100\\times$."
+            }
+        },
+        "Policy & Economics": {
+            e: {
+                prompt: "What does the Levelized Cost of Energy (LCOE) represent conceptually?",
+                choices: [
+                    "Total lifetime costs divided by total lifetime electricity generated, allowing apples-to-apples comparisons",
+                    "The peak spot price of electricity during a heatwave",
+                    "Only the upfront hardware cost of a power plant",
+                    "The government tax rate applied to fossil fuels"
+                ],
+                answer: 0,
+                explain: "LCOE amortizes capital, fuel, and O&M costs across every megawatt-hour produced over a plant's life."
+            },
+            f: {
+                prompt: "Why is the 'duck curve' a challenge for grids with high solar penetration?",
+                choices: [
+                    "Net demand plunges at midday and ramps steeply upward at sunset as solar output drops",
+                    "Solar panels only generate power at midnight",
+                    "Wind speeds always drop to zero at noon",
+                    "Electricity cannot be stored in any form"
+                ],
+                answer: 0,
+                explain: "Fast-ramping generation or storage is required during the steep evening ramp once solar drops off."
+            }
+        }
+    };
+
     function buildConceptualMCQ(term, isPro) {
         const h = term.term.length;
         const cat = term.category;
@@ -404,7 +657,21 @@ document.addEventListener("DOMContentLoaded", () => {
         return { prompt, options, correctText };
     }
 
-    // --- Helper: Build Interactive Scenario Switcher data unique to each card ---
+    // --- Unique Question C per card (never repeats per category) ---
+    function buildUniqueQuestionC(term, isPro) {
+        const key = term.term;
+        const rawDef = (isPro ? term.professionalDefinition : term.highSchoolDefinition) || "";
+        const firstSentence = rawDef.split(/(?<=[.!?])\s+/)[0] || `It governs how energy is harnessed, converted, or stabilized in ${term.category}.`;
+        const prompt = `C. Core Principle (${key}): Which statement best captures the defining concept of "${key}"?`;
+        const options = [
+            { label: firstSentence, correct: true },
+            { label: `It deliberately stops any energy transformation inside ${term.category} systems.`, correct: false },
+            { label: `It replaces conservation of energy with infinite self-sustaining output.`, correct: false },
+            { label: `It functions only in the complete absence of physical inputs, gradients, or fields.`, correct: false }
+        ].sort(() => Math.random() - 0.5);
+        return { prompt, options, correctText: firstSentence };
+    }
+
     function buildScenariosForCard(term, isPro) {
         const cat = term.category;
         const t = term.term;
@@ -422,21 +689,6 @@ document.addEventListener("DOMContentLoaded", () => {
         ];
     }
 
-    // --- Helper: Build Odd-One-Out Elimination Question (Q5, unique per card) ---
-    function buildOddOneOut(term, allHalls, isPro) {
-        const wrongHall = allHalls.filter(h => h !== term.category)[(term.term.length + 1) % (allHalls.length - 1)];
-        const sameHallTerms = (allTerms || []).filter(t => t.category === term.category && t.term !== term.term).map(t => t.term);
-        const otherHallTerms = (allTerms || []).filter(t => t.category !== term.category).map(t => t.term);
-        const outlier = otherHallTerms[term.term.length % Math.max(1, otherHallTerms.length)] || `${wrongHall} Regulation`;
-        const inGroup = [term.term, sameHallTerms[0] || `${term.category} Efficiency`, sameHallTerms[1] || `${term.category} Output`];
-        const options = [{ label: outlier, correct: true }, ...inGroup.map(x => ({ label: x, correct: false }))].sort(() => Math.random() - 0.5);
-        const prompt = isPro
-            ? `E. Odd One Out (Domain Classification): Which item does NOT belong in the ${term.category} subsystem group alongside ${term.term}?`
-            : `E. Odd One Out: Which of these does NOT fit with ${term.term} in ${term.category}?`;
-        return { prompt, options, outlier };
-    }
-
-    // --- Intricate Badge Vault Definitions (Per-Profile + Cross-History Global Perks) ---
     const CATEGORY_BADGES = {
         "Solar": { name: "Helios Warden", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="10" fill="#d9a441" stroke="#4a3515" stroke-width="2"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5" stroke="#855b1e" stroke-width="2.4" stroke-linecap="round"/></svg>` },
         "Wind": { name: "Zephyr Architect", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="4" fill="#1D3A2D"/><path d="M24 20 L20 6 L28 10 Z M27 26 L41 32 L34 38 Z M21 26 L7 32 L14 38 Z" fill="#6b9484" stroke="#1D3A2D" stroke-width="1.6"/></svg>` },
@@ -506,12 +758,11 @@ document.addEventListener("DOMContentLoaded", () => {
             { id: "chal_25", name: "Challenge Veteran", desc: "100% on a 25+ Q Challenge", unlocked: effectiveMaxPerfect >= 25, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#7a4f2d" stroke="#3a2110" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">25✓</text></svg>` },
             { id: "chal_183", name: "Half-Lexicon Master", desc: "100% on a 183+ Q Challenge", unlocked: effectiveMaxPerfect >= 183, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#4f3d6e" stroke="#231936" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">183✓</text></svg>` },
             { id: "chal_365", name: "Challenge Legend", desc: `100% on ${totalTarget} Q Challenge`, unlocked: effectiveMaxPerfect >= totalTarget, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#853A2B" stroke="#d4af37" stroke-width="2.4"/><text x="24" y="29" text-anchor="middle" font-size="11" font-weight="bold" fill="#f7e6b5">365✓</text></svg>` },
-            { id: "all_365", name: "Grandmaster of the Grid", desc: `Finish all ${totalTarget} cards (${finishedCount}/${totalTarget})`, perk: "Cross-History Status", unlocked: all365Unlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#1D3A2D" stroke="#d4af37" stroke-width="2.4"/><text x="24" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="#f7e6b5">365</text></svg>` },
-            { id: "sovereign_365", name: "Sovereign of Volt & Verse", desc: `365 cards + 365/365 Challenge`, perk: "Obsidian Gold Theme & Crest", isSovereign: true, unlocked: sovereignUnlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="19" fill="#171d19" stroke="#d4af37" stroke-width="2.6"/><polygon points="24,8 29,19 41,20 32,28 35,40 24,33 13,40 16,28 7,20 19,19" fill="#d4af37"/></svg>` },
+            { id: "all_365", name: "Grandmaster of the Grid", desc: `Finish all folios (${finishedCount}/${totalTarget})`, perk: "Cross-History Status", unlocked: all365Unlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#1D3A2D" stroke="#d4af37" stroke-width="2.4"/><text x="24" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="#f7e6b5">365</text></svg>` },
+            { id: "sovereign_365", name: "Sovereign of Volt & Verse", desc: "365 cards + 365/365 Challenge", perk: "Obsidian Gold Theme & Crest", isSovereign: true, unlocked: sovereignUnlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="19" fill="#171d19" stroke="#d4af37" stroke-width="2.6"/><polygon points="24,8 29,19 41,20 32,28 35,40 24,33 13,40 16,28 7,20 19,19" fill="#d4af37"/></svg>` },
             ...catBadges
         ];
 
-        // Trigger seamless toast notifications for newly unlocked badges
         const seen = loadSeenBadges();
         let changed = false;
         badges.forEach(b => {
@@ -528,7 +779,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return badges;
     }
 
-    // --- Dynamically add unlocked Cross-History Themes to Settings <select id="setTheme"> ---
     function syncUnlockedThemeOptions() {
         const perks = loadGlobalPerks();
         document.body.classList.toggle("has-sovereign-perk", Boolean(perks.sovereignUnlocked));
@@ -556,7 +806,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // --- Multi-Profile History Store (Switchable Histories + Algorithm + Badges/Mastery) ---
+    // --- Multi-Profile History Store ---
     function loadProfiles() {
         try {
             const p = JSON.parse(localStorage.getItem(PROFILES_KEY));
@@ -605,7 +855,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         saveProfiles(profiles);
         refreshVisibleCardBadges();
-        computeEarnedBadges(); // Check for newly unlocked badges immediately
+        computeEarnedBadges();
     };
     const saveHistory = (term, category) => {
         const profiles = loadProfiles();
@@ -622,18 +872,18 @@ document.addEventListener("DOMContentLoaded", () => {
         const p = profiles.find(x => x.id === id) || profiles[0];
         p.quizzes = [entry, ...(p.quizzes || [])].slice(0, 30);
         saveProfiles(profiles);
-        computeEarnedBadges(); // Check challenge badges immediately
+        computeEarnedBadges();
     };
 
     const STATUS_LABELS = {
-        en: { all: "All", unread: "Unread", read: "Read", finished: "Finished" },
-        id: { all: "Semua", unread: "Belum Dibaca", read: "Dibaca", finished: "Selesai" },
-        "zh-CN": { all: "全部", unread: "未读", read: "已读", finished: "已完成" },
-        "zh-TW": { all: "全部", unread: "未讀", read: "已讀", finished: "已完成" },
-        de: { all: "Alle", unread: "Ungelesen", read: "Gelesen", finished: "Abgeschlossen" },
-        fr: { all: "Tous", unread: "Non lu", read: "Lu", finished: "Terminé" },
-        es: { all: "Todos", unread: "Sin leer", read: "Leído", finished: "Completado" },
-        pt: { all: "Todos", unread: "Não lido", read: "Lido", finished: "Concluído" }
+        en: { all: "All", unread: "Unread", read: "Read", finished: "Mastered" },
+        id: { all: "Semua", unread: "Belum Dibaca", read: "Dibaca", finished: "Dikuasai" },
+        "zh-CN": { all: "全部", unread: "未读", read: "已读", finished: "已精通" },
+        "zh-TW": { all: "全部", unread: "未讀", read: "已讀", finished: "已精通" },
+        de: { all: "Alle", unread: "Ungelesen", read: "Gelesen", finished: "Gemeistert" },
+        fr: { all: "Tous", unread: "Non lu", read: "Lu", finished: "Maîtrisé" },
+        es: { all: "Todos", unread: "Sin leer", read: "Leído", finished: "Dominado" },
+        pt: { all: "Todos", unread: "Não lido", read: "Lido", finished: "Dominado" }
     };
     const getStatusLabel = (key) => (STATUS_LABELS[currentLang] || STATUS_LABELS.en)[key] || key;
 
@@ -708,10 +958,11 @@ document.addEventListener("DOMContentLoaded", () => {
         document.querySelectorAll(".vv-card[data-term-json]").forEach(c => {
             try {
                 const term = JSON.parse(c.dataset.termJson);
+                c.classList.toggle("vv-mastered", getCardStatus(term.term) === "finished");
                 c.innerHTML = cardHtml(term, c.id === "dailyTopicCard");
             } catch { }
         });
-        if (currentLang !== "en") translateCardElements(document);
+        translateCardElements(document);
     }
 
     ["termModal", "historyModal", "quizModal", "settingsModal", "atlasModal", "flashcardModal"].forEach(id => {
@@ -729,7 +980,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const atlasModal = mkModal("atlasModal");
     const flashcardModal = mkModal("flashcardModal");
 
-    // --- Live Translation with localStorage Cache (Static GitHub Pages Mode) ---
+    // --- Live Translation with localStorage Cache ---
     let trCache = {};
     try { trCache = JSON.parse(localStorage.getItem(TR_CACHE_KEY) || "{}"); } catch { }
     let trSaveTimer = null;
@@ -765,7 +1016,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const tr = async (text) => currentLang === "en" ? text : await translateText(text, currentLang, "en");
 
-    // Tag key static UI texts (Footer, Hero, History controls) for translation automatically
     function tagExtraTranslatableNodes() {
         const candidates = [
             "Est. 2026 · Library of Sustainable Energy",
@@ -788,7 +1038,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
         }
-        // Also ensure #newProfileBtn is tagged
         const npBtn = document.getElementById("newProfileBtn");
         if (npBtn && !npBtn.dataset.origText) {
             npBtn.setAttribute("data-i18n", "");
@@ -858,24 +1107,32 @@ document.addEventListener("DOMContentLoaded", () => {
             const titleEl = card.querySelector(".vv-card-title");
             const bodyEl = card.querySelector("p");
             const badgeEl = card.querySelector(".tier-badge");
+            const catEl = card.querySelector(".vv-cat-pill");
             const statusEl = card.querySelector(".vv-status-badge");
+            const sealLabelEl = card.querySelector(".vv-seal-label");
+
             if (badgeEl) badgeEl.textContent = getTierLabel(getTier(term));
-            if (statusEl) {
-                const st = statusEl.dataset.status;
-                if (st === "read") statusEl.textContent = `✓ ${getStatusLabel("read")}`;
-                if (st === "finished") statusEl.textContent = `★ ${getStatusLabel("finished")}`;
+            if (statusEl && statusEl.dataset.status === "read") {
+                statusEl.textContent = `✓ ${getStatusLabel("read")}`;
             }
+            if (sealLabelEl) {
+                sealLabelEl.textContent = getStatusLabel("finished");
+            }
+
             if (currentLang === "en") {
                 if (titleEl) titleEl.innerHTML = formatMathText(term.term);
                 if (bodyEl) bodyEl.innerHTML = formatMathText(rawBody);
+                if (catEl) catEl.textContent = term.category;
                 return;
             }
-            const [tTitle, tBody] = await Promise.all([
+            const [tTitle, tBody, tCat] = await Promise.all([
                 translateText(term.term, currentLang, "en"),
-                translateText(rawBody, currentLang, "en")
+                translateText(rawBody, currentLang, "en"),
+                translateText(term.category, currentLang, "en")
             ]);
             if (titleEl) titleEl.innerHTML = formatMathText(tTitle);
             if (bodyEl) bodyEl.innerHTML = formatMathText(tBody);
+            if (catEl) catEl.textContent = tCat;
         }));
     }
 
@@ -953,7 +1210,7 @@ document.addEventListener("DOMContentLoaded", () => {
         entries.forEach(e => { if (e.isIntersecting) e.target.classList.add("in-view"); });
     }, { threshold: 0.05 });
 
-    // --- Floating Da Vinci Mechanical Canvas (Left + Right Margins) ---
+    // --- Floating Da Vinci Mechanical Canvas ---
     const canvas = document.getElementById("vv-particles");
     if (canvas) {
         const ctx = canvas.getContext("2d");
@@ -1089,7 +1346,7 @@ document.addEventListener("DOMContentLoaded", () => {
         })();
     }
 
-    // --- Clamped Atlas Drag + Wheel Zoom + Mobile Pinch-to-Zoom ---
+    // --- Atlas Drag + Wheel Zoom + Pinch-to-Zoom ---
     function applyAtlasTransform() {
         if (!atlasViewport || !atlasWorld) return;
         const vw = atlasViewport.clientWidth || 800, vh = atlasViewport.clientHeight || 460;
@@ -1170,7 +1427,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // --- History Modal & Profile Switching (Full Live Translation + Badge Vault + Stylized Popups) ---
+    // --- History Modal & Profile Switching ---
     async function renderHistoryModal() {
         const profiles = loadProfiles();
         const activeId = getActiveProfileId();
@@ -1278,13 +1535,7 @@ document.addEventListener("DOMContentLoaded", () => {
         container.innerHTML = `${badgeGridHtml}<h6 class="fw-bold mb-2">📖 ${tTrailTitle}</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">⚡ ${tChalTitle}</h6>${challengeHtml}`;
 
         container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = async () => {
-            const ok = await vvDialog({
-                title: "Remove Entry",
-                message: "Remove this entry from this profile?",
-                mode: "confirm",
-                okText: "Remove",
-                cancelText: "Cancel"
-            });
+            const ok = await vvDialog({ title: "Remove Entry", message: "Remove this entry from this profile?", mode: "confirm", okText: "Remove", cancelText: "Cancel" });
             if (!ok) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) {
@@ -1294,13 +1545,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
         container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = async () => {
-            const ok = await vvDialog({
-                title: "Delete Challenge",
-                message: "Delete this challenge record and its review?",
-                mode: "confirm",
-                okText: "Delete",
-                cancelText: "Cancel"
-            });
+            const ok = await vvDialog({ title: "Delete Challenge", message: "Delete this challenge record and its review?", mode: "confirm", okText: "Delete", cancelText: "Cancel" });
             if (!ok) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) { p.quizzes.splice(+btn.dataset.idx, 1); saveProfiles(profs); renderHistoryModal(); }
@@ -1365,7 +1610,6 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshVisibleCardBadges();
     });
 
-    const clearHistoryBtn = document.getElementById("clearHistoryBtn");
     on("clearHistoryBtn", "click", async () => {
         const ok = await vvDialog({
             title: "Clear All History",
@@ -1399,18 +1643,25 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // --- Cards, Daily & Recommendations (Static VVEngine) ---
+    // --- Cards, Daily & Recommendations ---
     const statusSortRank = (termName) => { const st = getCardStatus(termName); return st === "unread" ? 0 : st === "read" ? 1 : 2; };
 
-    const cardHtml = (term, featured = false) => {
+    const cardHtml = (term) => {
         const emblem = EMBLEMS[term.category] || "✦", tier = getTier(term);
         const body = currentLevel === "HighSchool" ? term.highSchoolDefinition : term.professionalDefinition;
         const status = getCardStatus(term.term);
         const mastery = getCardMastery(term.term);
-        let statusBadgeHtml = "";
-        if (status === "finished") statusBadgeHtml = `<span class="badge vv-status-badge" data-status="finished" style="background:rgba(29,58,45,0.14);color:#1D3A2D;border:1px solid rgba(29,58,45,0.38);font-weight:600;letter-spacing:0.02em;">★ ${getStatusLabel("finished")}</span>`;
-        else if (status === "read") statusBadgeHtml = `<span class="badge vv-status-badge" data-status="read" style="background:rgba(156,122,76,0.14);color:#6B4E23;border:1px solid rgba(156,122,76,0.38);font-weight:600;letter-spacing:0.02em;">✓ ${getStatusLabel("read")}</span>`;
-        const scoreBadgeHtml = mastery ? `<span class="badge vv-score-badge" style="background:rgba(29,58,45,0.08);color:#1D3A2D;border:1px solid rgba(29,58,45,0.28);font-weight:700;">${mastery.score}/${mastery.total}</span>` : "";
+
+        let statusHtml = "";
+        if (status === "finished" && mastery) {
+            statusHtml = `<span class="vv-mastery-seal" data-status="finished">
+                <span class="vv-seal-crest">✦</span>
+                <span class="vv-seal-label">${getStatusLabel("finished")}</span>
+                <span class="vv-seal-score">${mastery.score}/${mastery.total}</span>
+            </span>`;
+        } else if (status === "read") {
+            statusHtml = `<span class="badge vv-status-badge" data-status="read" style="background:rgba(156,122,76,0.14);color:#6B4E23;border:1px solid rgba(156,122,76,0.38);font-weight:600;letter-spacing:0.02em;">✓ ${getStatusLabel("read")}</span>`;
+        }
 
         return `<span class="vv-watermark" aria-hidden="true">${emblem}</span>
             <div class="vv-card-body">
@@ -1420,9 +1671,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
                 <p class="small mb-2">${formatMathText(body)}</p>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <span class="badge bg-light border">${term.category}</span>
-                    ${featured && term.realWorldMetric ? `<span class="badge bg-dark">${formatMathText(term.realWorldMetric)}</span>` : ""}
-                    ${statusBadgeHtml}${scoreBadgeHtml}
+                    <span class="badge bg-light border vv-cat-pill">${term.category}</span>
+                    ${statusHtml}
                 </div>
             </div>`;
     };
@@ -1436,8 +1686,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!filtered.length) { container.innerHTML = `<div class="col-12"><p class="text-muted">No folios match this filter.</p></div>`; return; }
         filtered.forEach((t, i) => {
             const col = document.createElement("div"); col.className = "col-md-6 col-lg-4";
-            const card = document.createElement("div"); card.className = "vv-card h-100";
-            card.dataset.termJson = JSON.stringify(t); card.innerHTML = cardHtml(t);
+            const card = document.createElement("div");
+            card.className = `vv-card h-100${getCardStatus(t.term) === "finished" ? " vv-mastered" : ""}`;
+            card.dataset.termJson = JSON.stringify(t);
+            card.innerHTML = cardHtml(t);
             card.onclick = () => { if (fromAtlas) { atlasModal.hide(); setTimeout(() => openTerm(t), 180); } else openTerm(t); };
             col.appendChild(card); container.appendChild(col);
             setTimeout(() => observer.observe(card), settings.motion ? i * 35 : 0);
@@ -1449,7 +1701,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const term = await VVEngine.getDaily();
             savedTermCache.set(term.term, term);
-            dailyTopicCard.innerHTML = cardHtml(term, true);
+            dailyTopicCard.classList.toggle("vv-mastered", getCardStatus(term.term) === "finished");
+            dailyTopicCard.innerHTML = cardHtml(term);
             dailyTopicCard.dataset.termJson = JSON.stringify(term);
             dailyTopicCard.onclick = () => openTerm(term);
             await translateCardElements(dailyTopicCard.parentElement);
@@ -1524,7 +1777,9 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll('input[name="levelToggle"]').forEach(r => r.addEventListener("change", async e => {
         currentLevel = e.target.value;
         document.querySelectorAll(".vv-card[data-term-json]").forEach(c => {
-            c.innerHTML = cardHtml(JSON.parse(c.dataset.termJson), c.id === "dailyTopicCard");
+            const term = JSON.parse(c.dataset.termJson);
+            c.classList.toggle("vv-mastered", getCardStatus(term.term) === "finished");
+            c.innerHTML = cardHtml(term);
         });
         await translateCardElements(document);
         if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
@@ -1582,7 +1837,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const symbols = (term.formulaSymbols || []).map(s => `<div class="vv-var-chip" data-tr>${formatMathText(s)}</div>`).join("");
         const relLinks = (term.relatedTermIds || []).map(id => {
             const label = id.replace(/-/g, " ");
-            return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();">${label}</button>`;
+            return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('termModal'))?.hide();">${label}</button>`;
         }).join("");
         const isPro = currentLevel === "Professional";
         const noteKey = `${term.term}__${currentLevel}`;
@@ -1601,15 +1856,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const mcqChoices = [{ label: term.category, correct: true }, ...wrongHalls.map(h => ({ label: h, correct: false }))].sort(() => Math.random() - 0.5);
 
         const conceptQ = buildConceptualMCQ(term, isPro);
+        const uniqueCQ = buildUniqueQuestionC(term, isPro);
         const scenarios = buildScenariosForCard(term, isPro);
-        const oddOneQ = buildOddOneOut(term, allHalls, isPro);
-
-        const q3Prompt = isPro
-            ? (term.realWorldMetric ? `Cite or interpret the engineering benchmark or constraint relevant to ${term.term} (e.g., efficiency, limit, or cost metric).` : `Identify a specific engineering trade-off or deployment constraint for ${term.term} in ${term.category}.`)
-            : (term.realLifeApplication ? `Give one real-world place or device where ${term.term} is used today.` : `How does ${term.term} help make ${term.category} cleaner or more reliable?`);
-
-        const matchHallChoices = [term.category, ...wrongHalls.slice(0, 2)].sort(() => Math.random() - 0.5);
-        const matchTierChoices = ["Beginner", "Intermediate", "Hard", "Geek"];
+        const physChem = CONCEPTUAL_BANK[term.category] || CONCEPTUAL_BANK["Solar"];
 
         const hasFormula = Boolean(term.technicalFormula);
         const targetLabelHtml = term.sim ? formatMathText(term.sim.targetLabel) : "";
@@ -1700,6 +1949,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div id="diagNoteOut" class="small text-center mt-2 p-2 rounded" data-tr style="background:var(--vv-surface);border:1px dashed var(--vv-border);">Click any stage above to inspect it.</div>
             </div>`;
 
+        const eChoices = physChem.e.choices.map((c, idx) => ({ label: c, correct: idx === physChem.e.answer })).sort(() => Math.random() - 0.5);
+        const fChoices = physChem.f.choices.map((c, idx) => ({ label: c, correct: idx === physChem.f.answer })).sort(() => Math.random() - 0.5);
+
         panel.innerHTML = `
             <nav class="vv-minimap" aria-label="Section Minimap">
                 <a class="vv-map-pill" href="#sec-overview" data-tr>I. Overview</a>
@@ -1720,7 +1972,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ${sec2Html}
             <div id="sec-deepdive" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>III. In-Depth Analysis & Engineering Context</h5>
-                <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade ${term.category} standards over recent decades.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
+                <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade deployment across ${term.category}.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
                 <p class="mb-2"><strong data-tr>Step-by-Step Mechanism:</strong> <span data-tr>${isPro ? `Primary energy capture feeds conditioning and control layers; thermal, aerodynamic, or electrochemical losses are minimized to preserve capacity factor.` : `First it captures natural energy, then converts it into usable electricity or heat, and finally delivers it safely to homes and businesses.`}</span></p>
                 <p class="mb-0"><strong data-tr>Key Trade-offs:</strong> <span data-tr>${isPro ? `CAPEX, siting bottlenecks, intermittency compensation, and lifecycle degradation must be weighed against LCOE and avoided carbon intensity.` : `It balances upfront building costs, weather or location limits, and maintenance—while keeping pollution near zero.`}</span></p>
             </div>
@@ -1750,21 +2002,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="mb-3">
                     <p class="small fw-semibold mb-1" data-tr>A. Multiple Choice (${isPro ? "4-Option Domain Check" : "4-Option Hall Match"}): Which energy hall houses ${term.term}?</p>
                     <div class="d-flex flex-wrap gap-2">
-                        ${mcqChoices.map((ch, idx) => `<button type="button" class="vv-nav-btn vv-mcq-opt" data-correct="${ch.correct}" data-idx="${idx}" data-tr>${ch.label}</button>`).join("")}
+                        ${mcqChoices.map(ch => `<button type="button" class="vv-nav-btn vv-mcq-opt" data-correct="${ch.correct}" data-tr>${ch.label}</button>`).join("")}
                     </div>
                     <div class="small mt-1 quiz-res" id="mcqFeedback"></div>
                 </div>
                 <div class="mb-3">
                     <p class="small fw-semibold mb-1" data-tr>${conceptQ.prompt}</p>
                     <div class="d-flex flex-column gap-2">
-                        ${conceptQ.options.map((opt, idx) => `<button type="button" class="vv-nav-btn text-start vv-concept-opt" data-correct="${opt.correct}" data-idx="${idx}" data-tr>${opt.label}</button>`).join("")}
+                        ${conceptQ.options.map(opt => `<button type="button" class="vv-nav-btn text-start vv-concept-opt" data-correct="${opt.correct}" data-tr>${opt.label}</button>`).join("")}
                     </div>
                     <div class="small mt-1 quiz-res" id="conceptFeedback"></div>
                 </div>
                 <div class="mb-3">
-                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer (Any Language Accepted): ${q3Prompt}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit, LCOE...' : 'e.g., rooftops, dams, grids...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
-                    <div class="small mt-1 quiz-res" id="shortFeedback"></div>
+                    <p class="small fw-semibold mb-1" data-tr>${uniqueCQ.prompt}</p>
+                    <div class="d-flex flex-column gap-2">
+                        ${uniqueCQ.options.map(opt => `<button type="button" class="vv-nav-btn text-start vv-c-opt" data-correct="${opt.correct}" data-tr>${formatMathText(opt.label)}</button>`).join("")}
+                    </div>
+                    <div class="small mt-1 quiz-res" id="cFeedback"></div>
                 </div>
                 ${calcChallenge ? `
                 <div class="mt-3 pt-2 border-top mb-3">
@@ -1776,34 +2030,18 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="small mt-1 quiz-res" id="calcFeedback"></div>
                 </div>` : q4NonFormulaHtml}
                 <div class="mt-3 pt-2 border-top mb-3">
-                    <p class="small fw-semibold mb-1" data-tr>${oddOneQ.prompt}</p>
-                    <div class="d-flex flex-wrap gap-2">
-                        ${oddOneQ.options.map(opt => `<button type="button" class="vv-nav-btn vv-odd-opt" data-correct="${opt.correct}" data-tr>${formatMathText(opt.label)}</button>`).join("")}
+                    <p class="small fw-semibold mb-1" data-tr>E. Physics & Chemistry Principle: ${physChem.e.prompt}</p>
+                    <div class="d-flex flex-column gap-2">
+                        ${eChoices.map(opt => `<button type="button" class="vv-nav-btn text-start vv-e-opt" data-correct="${opt.correct}" data-tr>${formatMathText(opt.label)}</button>`).join("")}
                     </div>
-                    <div class="small mt-1 quiz-res" id="oddFeedback"></div>
+                    <div class="small mt-1 quiz-res" id="eFeedback"></div>
                 </div>
                 <div class="mt-3 pt-2 border-top">
-                    <p class="small fw-semibold mb-2" data-tr>F. Quick Pairing Match: Pair ${term.term} with its correct Hall and Complexity Tier.</p>
-                    <div class="row g-2 align-items-end">
-                        <div class="col-6 col-sm-5">
-                            <label class="small text-muted d-block mb-1" data-tr>Energy Hall</label>
-                            <select class="form-select form-select-sm" id="matchHallSel">
-                                <option value="">—</option>
-                                ${matchHallChoices.map(h => `<option value="${h}">${h}</option>`).join("")}
-                            </select>
-                        </div>
-                        <div class="col-6 col-sm-5">
-                            <label class="small text-muted d-block mb-1" data-tr>Complexity Tier</label>
-                            <select class="form-select form-select-sm" id="matchTierSel">
-                                <option value="">—</option>
-                                ${matchTierChoices.map(trv => `<option value="${trv}">${getTierLabel(trv)}</option>`).join("")}
-                            </select>
-                        </div>
-                        <div class="col-12 col-sm-2">
-                            <button type="button" class="vv-nav-btn w-100" id="checkMatchBtn" data-tr>Check</button>
-                        </div>
+                    <p class="small fw-semibold mb-1" data-tr>F. Conceptual Insight: ${physChem.f.prompt}</p>
+                    <div class="d-flex flex-column gap-2">
+                        ${fChoices.map(opt => `<button type="button" class="vv-nav-btn text-start vv-f-opt" data-correct="${opt.correct}" data-tr>${formatMathText(opt.label)}</button>`).join("")}
                     </div>
-                    <div class="small mt-1 quiz-res" id="matchFeedback"></div>
+                    <div class="small mt-1 quiz-res" id="fFeedback"></div>
                 </div>
             </div>
             <div id="sec-related" class="vv-section-block mb-0">
@@ -1831,11 +2069,9 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("a", isOk);
-                if (isOk) {
-                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${await tr(`✓ Correct — ${term.category}.`)}</span>`;
-                } else {
-                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-danger">${await tr("Not quite — check the folio header hall.")}</span>`;
-                }
+                panel.querySelector("#mcqFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr(`✓ Correct — ${term.category}.`)}</span>`
+                    : `<span class="text-danger">${await tr("Not quite — check the folio header hall.")}</span>`;
             });
         });
 
@@ -1843,30 +2079,20 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("b", isOk);
-                if (isOk) {
-                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-success">${await tr("✓ Spot on! That captures its core role.")}</span>`;
-                } else {
-                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — consider how ${term.term} improves ${term.category} efficiency or reliability.`)}</span>`;
-                }
+                panel.querySelector("#conceptFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr("✓ Spot on! That captures its core role.")}</span>`
+                    : `<span class="text-danger">${await tr(`Not quite — consider how ${term.term} improves ${term.category} efficiency or reliability.`)}</span>`;
             });
         });
 
-        on("checkShortBtn", "click", async () => {
-            const rawVal = (panel.querySelector("#shortAns")?.value || "").trim();
-            if (!rawVal) {
-                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Please type an answer first.")}</span>`;
-                return;
-            }
-            const normalizedEn = (await translateText(rawVal, "en", "auto")).toLowerCase();
-            const rawLower = rawVal.toLowerCase();
-            const combined = `${rawLower} ${normalizedEn}`;
-            const termHits = (term.term || "").toLowerCase().split(/\W+/).filter(w => w.length >= 4);
-            const matchedTerm = termHits.some(w => combined.includes(w));
-            const isOk = matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon|panel|turbine|cell|storage|renewable|output|reliability|safe|electricity|watt|volt)/.test(combined);
-            recordQuestionAttempt("c", isOk);
-            panel.querySelector("#shortFeedback").innerHTML = isOk
-                ? `<span class="text-success">${await tr("✓ Solid connection!")}</span>`
-                : `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
+        panel.querySelectorAll(".vv-c-opt").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isOk = btn.dataset.correct === "true";
+                recordQuestionAttempt("c", isOk);
+                panel.querySelector("#cFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr("✓ Correct! That matches this folio's core principle.")}</span>`
+                    : `<span class="text-danger">${await tr("Not quite — review Section I above for the exact principle.")}</span>`;
+            });
         });
 
         on("tfTrueBtn", "click", async () => {
@@ -1878,33 +2104,39 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — ${term.term} is classified under ${term.category}.`)}</span>`;
         });
 
-        panel.querySelectorAll(".vv-odd-opt").forEach(btn => {
+        panel.querySelectorAll(".vv-e-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("e", isOk);
-                panel.querySelector("#oddFeedback").innerHTML = isOk
-                    ? `<span class="text-success">${await tr(`✓ Correct! "${oddOneQ.outlier}" belongs outside this ${term.category} group.`)}</span>`
-                    : `<span class="text-danger">${await tr("Not quite — that option belongs with this hall.")}</span>`;
+                panel.querySelector("#eFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr(`✓ Correct! ${physChem.e.explain}`)}</span>`
+                    : `<span class="text-danger">${await tr("Not quite — think about the underlying physics or chemistry.")}</span>`;
+                if (typeof renderMathInElement === "function") {
+                    renderMathInElement(panel.querySelector("#eFeedback"), { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+                }
             });
         });
 
-        on("checkMatchBtn", "click", async () => {
-            const h = panel.querySelector("#matchHallSel")?.value;
-            const ti = panel.querySelector("#matchTierSel")?.value;
-            const isOk = h === term.category && ti === getTier(term);
-            recordQuestionAttempt("f", isOk);
-            panel.querySelector("#matchFeedback").innerHTML = isOk
-                ? `<span class="text-success">${await tr("✓ Perfect pair! Both Hall and Tier match.")}</span>`
-                : `<span class="text-danger">${await tr(`Not quite — expected ${term.category} · ${getTierLabel(getTier(term))}.`)}</span>`;
+        panel.querySelectorAll(".vv-f-opt").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isOk = btn.dataset.correct === "true";
+                recordQuestionAttempt("f", isOk);
+                panel.querySelector("#fFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr(`✓ Correct! ${physChem.f.explain}`)}</span>`
+                    : `<span class="text-danger">${await tr("Not quite — review the core cause-and-effect relationship.")}</span>`;
+                if (typeof renderMathInElement === "function") {
+                    renderMathInElement(panel.querySelector("#fFeedback"), { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+                }
+            });
         });
 
         on("retryCardQuiz", "click", () => {
             Object.keys(cardAttempt).forEach(k => cardAttempt[k] = null);
             panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
-            const s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
-            const mh = panel.querySelector("#matchHallSel"), mt = panel.querySelector("#matchTierSel");
-            if (s) s.value = ""; if (c) c.value = ""; if (mh) mh.value = ""; if (mt) mt.value = "";
+            const c = panel.querySelector("#calcAns");
+            if (c) c.value = "";
         });
+
         if (typeof renderMathInElement === "function") {
             renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
         }
@@ -2016,9 +2248,9 @@ document.addEventListener("DOMContentLoaded", () => {
             tr(item.category), tr(item.query), tr(rawDef), tr("Definition"), tr("Formula"), tr("Card"), tr("of"), tr(getActiveProfile().name)
         ]);
         if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${tProfileName})`;
-        if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="mb-0">${formatMathText(tTerm)}</h4>`;
+        if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="vv-serif fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
         if (back) {
-            back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<div class="small mb-0 w-100"><strong>${tFormLbl}:</strong><div class="vv-math-scroll">$$${t.technicalFormula}$$</div></div>` : ""}`;
+            back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<div class="small mb-0 w-100"><strong>${tFormLbl}:</strong> <div class="vv-math-scroll">$$${t.technicalFormula}$$</div></div>` : ""}`;
             if (typeof renderMathInElement === "function") {
                 renderMathInElement(back, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
             }
@@ -2072,7 +2304,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!history.length) {
             const emptyTitle = await tr(`Your active profile (${getActiveProfile().name}) has no reading trail yet.`);
             const emptySub = await tr("Open at least one folio first—Challenges only test topics you have read in this profile.");
-            bodyEl.innerHTML = `<div class="text-center py-4"><p class="fw-bold mb-1">${emptyTitle}</p><p class="small text-muted mb-0">${emptySub}</p></div>`;
+            bodyEl.innerHTML = `<div class="text-center py-4"><p class="fw-bold mb-1">${emptyTitle}</p><p class="text-muted small mb-0">${emptySub}</p></div>`;
             primaryBtn.disabled = true; quizModal.show(); return;
         }
 
@@ -2136,7 +2368,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const bodyEl = document.getElementById("quizBody");
         if (bodyEl) {
-        bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${q.tTopic}</div><p class="fw-semibold mb-2">${i + 1}. ${formatMathText(q.tPrompt)}</p><select class="form-select form-select-sm quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c.replace(/"/g, "&quot;")}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");            if (typeof renderMathInElement === "function") {
+            bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${q.tTopic}</div><p class="fw-semibold mb-2">${i + 1}. ${formatMathText(q.tPrompt)}</p><select class="form-select form-select-sm quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c.replace(/"/g, """)}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
+            if (typeof renderMathInElement === "function") {
                 renderMathInElement(bodyEl, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
             }
         }
@@ -2181,7 +2414,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("launchQuizBtn", "click", openQuizSetup);
     on("vv-open-quiz", "click", openQuizSetup);
 
-    // --- Localized & Stylized Exports (JSON / CSV / Excel / DIRECT AUTO-DOWNLOAD PDF) ---
+    // --- Localized & Stylized Exports ---
     async function ensureCatalogCached() {
         try {
             const fullPool = await VVEngine.search("");
@@ -2270,7 +2503,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const fs = XLSX.utils.aoa_to_sheet([
             [`⚡ Volt & Verse — ${profileName}`], [], fHdr,
             ...terms.map((t, i) => [i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"]),
-            [], ["", `✦ Volt & Verse · V&V ✦ Ω ☉`]
+            [], ["", "✦ Volt & Verse · V&V ✦ Ω ☉"]
         ]);
         fs["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 18 }, { wch: 13 }, { wch: 46 }, { wch: 46 }, { wch: 24 }];
         XLSX.utils.book_append_sheet(wb, fs, "Studied Folios");
@@ -2286,7 +2519,6 @@ document.addEventListener("DOMContentLoaded", () => {
         XLSX.writeFile(wb, `volt-and-verse-workbook-${new Date().toISOString().slice(0, 10)}.xlsx`);
     });
 
-    // Helper: Ensure html2pdf.js is loaded for direct auto-download PDF export
     function loadHtml2Pdf() {
         return new Promise((resolve, reject) => {
             if (typeof window.html2pdf === "function") return resolve(window.html2pdf);
@@ -2328,7 +2560,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <strong>${chalWord} (${new Date(x.date).toLocaleString()})</strong>
                         <span style="font-size:7.4pt;font-weight:bold;color:#1D3A2D;background:rgba(29,58,45,0.1);padding:1px 7px;border-radius:10px;">${x.score}/${x.total}</span>
                     </div>
-                    <ul style="margin:3px 0;padding-left:16px;">${x.items.map((it, i) => `<li><strong>Q${i + 1} (${it.correct ? "✓" : "✗"}):</strong> ${formatMathText(it.prompt)} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul>
+                    <ul style="margin:3px 0;padding-left:16px;">${x.items.map((it, i) => `<li><strong>Q${i + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.prompt} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul>
                 </div>`).join("") || `<p>${noChal}</p>`;
 
             const container = document.createElement("div");
