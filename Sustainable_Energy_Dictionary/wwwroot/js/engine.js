@@ -49,10 +49,7 @@ window.VVEngine = (() => {
                 "controls carrier lifetime, spectral mismatch, and long-term LID/PID degradation under IEC 61215 testing",
                 "sets nameplate sizing, tracker yield gain, and inverter reactive-power compliance at the point of interconnection"
             ],
-            metric: "PR 78%–86% · Module deg. ~0.4%–0.55%/yr",
-            formula: "\\eta = \\frac{P_{out}}{G \\cdot A}",
-            formulaPurpose: "Measures how effectively a solar device converts incoming sunlight irradiance into electrical power output.",
-            formulaSymbols: ["η = Conversion efficiency", "P_out = Electrical power output (W)", "G = Solar irradiance (W/m^2)", "A = Active collector area (m^2)"]
+            metric: "PR 78%–86% · Module deg. ~0.4%–0.55%/yr"
         },
         "Wind": {
             concepts: [
@@ -86,10 +83,7 @@ window.VVEngine = (() => {
                 "manages drivetrain torque ripple, pitch-actuator bandwidth, and fault ride-through during grid dips",
                 "sets offshore mooring dynamics, seabed scour protection, and HV subsea export cable losses"
             ],
-            metric: "Onshore CF 30%–45% · Offshore CF 45%–58%",
-            formula: "P = \\frac{1}{2} \\rho A v^3 C_p",
-            formulaPurpose: "Calculates kinetic power extracted by a wind turbine rotor from moving air.",
-            formulaSymbols: ["P = Captured power (W)", "ρ = Air density (kg/m^3)", "A = Rotor swept area (m^2)", "v = Wind speed (m/s)", "C_p = Power coefficient (≤ 0.593)"]
+            metric: "Onshore CF 30%–45% · Offshore CF 45%–58%"
         },
         "Grid Storage": {
             concepts: [
@@ -123,10 +117,7 @@ window.VVEngine = (() => {
                 "balances cell-level SoC drift, active/passive BMS protection, and UL 9540A thermal-runaway propagation limits",
                 "sets LCOS sensitivity to augmentation schedules, DoD windowing, and DC- vs AC-coupled inverter losses"
             ],
-            metric: "Li-ion RTE 85%–92% · Pumped Hydro 70%–82%",
-            formula: "\\eta_{RT} = \\frac{E_{out}}{E_{in}} \\times 100\\%",
-            formulaPurpose: "Evaluates the percentage of stored energy recovered after a complete charge-discharge cycle.",
-            formulaSymbols: ["η_RT = Round-trip efficiency (%)", "E_out = Energy discharged (kWh)", "E_in = Energy charged (kWh)"]
+            metric: "Li-ion RTE 85%–92% · Pumped Hydro 70%–82%"
         },
         "Hydrogen": {
             concepts: [
@@ -160,10 +151,7 @@ window.VVEngine = (() => {
                 "addresses material embrittlement (ASME B31.12), cryogenic boil-off losses, and compression work at 350–700 bar",
                 "defines lifecycle carbon intensity (kg CO2e/kg H2) for green/blue taxonomy compliance and bankable offtake"
             ],
-            metric: "LHV ~120 MJ/kg · Electrolyzer ~50–55 kWh/kg",
-            formula: "E_{H_2} = m_{H_2} \\cdot LHV",
-            formulaPurpose: "Determines the usable chemical energy content stored in a mass of hydrogen fuel.",
-            formulaSymbols: ["E_H2 = Chemical energy (MJ)", "m_H2 = Mass of hydrogen (kg)", "LHV = Lower heating value (~120 MJ/kg)"]
+            metric: "LHV ~120 MJ/kg · Electrolyzer ~50–55 kWh/kg"
         },
         "Policy & Economics": {
             concepts: [
@@ -197,10 +185,7 @@ window.VVEngine = (() => {
                 "structures bankable offtake via CfDs, virtual PPAs, and tax-equity monetization under IRA/EU frameworks",
                 "evaluates marginal abatement cost curves ($/tCO2e), additionality rules, and Scope 2/3 accounting integrity"
             ],
-            metric: "Utility PV LCOE ~$25–$60/MWh · WACC 5%–9%",
-            formula: "LCOE = \\frac{\\sum (I_t + M_t + F_t)(1+r)^{-t}}{\\sum E_t (1+r)^{-t}}",
-            formulaPurpose: "Compares lifetime cost per unit of electricity generated across different power technologies.",
-            formulaSymbols: ["I_t = Capital investment in year t", "M_t = Operations & maintenance", "F_t = Fuel expenditure", "E_t = Electricity generated", "r = Discount rate"]
+            metric: "Utility PV LCOE ~$25–$60/MWh · WACC 5%–9%"
         },
         "Geothermal": {
             concepts: [
@@ -234,10 +219,7 @@ window.VVEngine = (() => {
                 "manages induced-seismicity traffic-light protocols, casing integrity, and PDC drilling rate of penetration (ROP)",
                 "quantifies baseload firm capacity value, NCG abatement, and direct lithium extraction (DLE) co-revenue"
             ],
-            metric: "Baseload CF 80%–95% · Grad. ~25–30°C/km (avg)",
-            formula: "P_{th} = \\dot{m} \\cdot c_p \\cdot \\Delta T",
-            formulaPurpose: "Computes thermal power extracted from circulating geothermal fluid or brine.",
-            formulaSymbols: ["P_th = Thermal power (W)", "ṁ = Mass flow rate (kg/s)", "c_p = Specific heat capacity (J/kg·K)", "ΔT = Temperature drop (K)"]
+            metric: "Baseload CF 80%–95% · Grad. ~25–30°C/km (avg)"
         },
         "Hydro & Marine": {
             concepts: [
@@ -271,10 +253,7 @@ window.VVEngine = (() => {
                 "governs sediment sluicing, environmental-flow compliance, and hydrological inflow uncertainty in dispatch",
                 "addresses marine biofouling, mooring fatigue loads, and subsea dynamic umbilical reliability for wave/tidal arrays"
             ],
-            metric: "Hydro η 85%–93% · Pumped Hydro ramp ~sec–min",
-            formula: "P = \\eta \\rho g Q H",
-            formulaPurpose: "Determines mechanical or electrical power generated by falling or flowing water.",
-            formulaSymbols: ["P = Power output (W)", "η = Turbine-generator efficiency", "ρ = Water density (1000 kg/m^3)", "g = Gravity (9.81 m/s^2)", "Q = Flow rate (m^3/s)", "H = Net head (m)"]
+            metric: "Hydro η 85%–93% · Pumped Hydro ramp ~sec–min"
         },
         "Nuclear & Fusion": {
             concepts: [
@@ -308,10 +287,7 @@ window.VVEngine = (() => {
                 "for fusion, targets Lawson triple product (nTτE), divertor heat-flux tolerance (>10 MW/m^2), and TBR > 1.05",
                 "drives overnight CAPEX reduction, modular factory fabrication, and load-following flexibility alongside VRE"
             ],
-            metric: "Fleet CF 90%–93% · Thermal η ~33%–45%",
-            formula: "E = \\Delta m \\cdot c^2",
-            formulaPurpose: "Links the mass defect in nuclear fission or fusion reactions directly to released energy.",
-            formulaSymbols: ["E = Energy released (J)", "Δm = Mass defect (kg)", "c = Speed of light (3×10^8 m/s)"]
+            metric: "Fleet CF 90%–93% · Thermal η ~33%–45%"
         },
         "Grid Physics": {
             concepts: [
@@ -345,10 +321,138 @@ window.VVEngine = (() => {
                 "mitigates IEEE 519 harmonic distortion (THD), sub-synchronous control interaction, and PLL instability",
                 "coordinates wide-area PMU synchrophasors, distance-relay settings, and HVDC black-start restoration paths"
             ],
-            metric: "Nominal 50/60 Hz · Target THD < 5%",
-            formula: "S = \\sqrt{P^2 + Q^2}",
-            formulaPurpose: "Relates real active power, reactive power, and total apparent power on an AC grid.",
-            formulaSymbols: ["S = Apparent power (VA)", "P = Real active power (W)", "Q = Reactive power (VAR)"]
+            metric: "Nominal 50/60 Hz · Target THD < 5%"
+        }
+    };
+
+    // Topic-specific accurate formulas, simulations (with pre-written units), or conceptual (null)
+    const CONCEPT_FORMULAS = {
+        // --- Grid Storage ---
+        "round-trip efficiency": {
+            formula: "\\eta_{RT} = \\frac{E_{out}}{E_{in}} \\times 100\\%",
+            purpose: "Evaluates the percentage of stored energy recovered after a complete charge-discharge cycle.",
+            symbols: ["η_RT = Round-trip efficiency (%)", "E_out = Energy discharged (kWh)", "E_in = Energy charged (kWh)"],
+            sim: {
+                targetLabel: "η_RT", targetUnit: "%",
+                inputs: [{ id: "eout", label: "E_out", unit: "kWh", def: 88 }, { id: "ein", label: "E_in", unit: "kWh", def: 100 }],
+                compute: (v) => v.ein > 0 ? (v.eout / v.ein) * 100 : 0
+            }
+        },
+        "state of charge (soc)": {
+            formula: "SoC = \\frac{Q_{rem}}{Q_{nom}} \\times 100\\%",
+            purpose: "Shows the remaining usable charge inside a battery relative to its rated nominal capacity.",
+            symbols: ["SoC = State of Charge (%)", "Q_rem = Remaining capacity (Ah)", "Q_nom = Nominal capacity (Ah)"],
+            sim: {
+                targetLabel: "SoC", targetUnit: "%",
+                inputs: [{ id: "qrem", label: "Q_rem", unit: "Ah", def: 75 }, { id: "qnom", label: "Q_nom", unit: "Ah", def: 100 }],
+                compute: (v) => v.qnom > 0 ? (v.qrem / v.qnom) * 100 : 0
+            }
+        },
+        "c-rate charging": {
+            formula: "I = C_{rate} \\cdot Q_{nom}",
+            purpose: "Calculates charging or discharging current relative to the battery's amp-hour capacity.",
+            symbols: ["I = Charge/discharge current (A)", "C_rate = C-rate multiplier (h^-1)", "Q_nom = Nominal capacity (Ah)"],
+            sim: {
+                targetLabel: "I", targetUnit: "A",
+                inputs: [{ id: "c", label: "C_rate", unit: "C", def: 0.5 }, { id: "q", label: "Q_nom", unit: "Ah", def: 200 }],
+                compute: (v) => v.c * v.q
+            }
+        },
+        "duration-to-power ratio": {
+            formula: "t_{dur} = \\frac{E_{rated}}{P_{rated}}",
+            purpose: "Determines how many hours a storage asset can discharge at its full rated power.",
+            symbols: ["t_dur = Discharge duration (h)", "E_rated = Usable energy (MWh)", "P_rated = Rated power (MW)"],
+            sim: {
+                targetLabel: "t_dur", targetUnit: "hours",
+                inputs: [{ id: "e", label: "E_rated", unit: "MWh", def: 400 }, { id: "p", label: "P_rated", unit: "MW", def: 100 }],
+                compute: (v) => v.p > 0 ? v.e / v.p : 0
+            }
+        },
+        "pumped hydro storage": {
+            formula: "E = \\rho g V H \\eta",
+            purpose: "Computes electrical energy stored in an elevated water reservoir.",
+            symbols: ["E = Stored energy (MWh)", "ρ = Water density (1000 kg/m^3)", "g = Gravity (9.81 m/s^2)", "V = Volume (m^3)", "H = Head (m)", "η = Efficiency"],
+            sim: {
+                targetLabel: "E", targetUnit: "MWh",
+                inputs: [{ id: "v", label: "Volume V", unit: "m³", def: 1000000 }, { id: "h", label: "Head H", unit: "m", def: 300 }, { id: "eta", label: "η", unit: "0–1", def: 0.8 }],
+                compute: (v) => (1000 * 9.81 * v.v * v.h * v.eta) / 3.6e9
+            }
+        },
+        "flywheel energy storage": {
+            formula: "E_k = \\frac{1}{2} I \\omega^2",
+            purpose: "Calculates kinetic energy stored in a spinning flywheel rotor.",
+            symbols: ["E_k = Kinetic energy (MJ)", "I = Moment of inertia (kg·m^2)", "ω = Angular velocity (rad/s)"],
+            sim: {
+                targetLabel: "E_k", targetUnit: "MJ",
+                inputs: [{ id: "i", label: "Inertia I", unit: "kg·m²", def: 20 }, { id: "w", label: "ω", unit: "rad/s", def: 1000 }],
+                compute: (v) => (0.5 * v.i * v.w * v.w) / 1e6
+            }
+        },
+        "battery passport": null,
+
+        // --- Solar ---
+        "photovoltaic effect": {
+            formula: "E_{ph} = \\frac{h c}{\\lambda}",
+            purpose: "Determines the energy of an incoming photon; it must exceed the semiconductor bandgap to free an electron.",
+            symbols: ["E_ph = Photon energy (eV)", "h = Planck constant", "c = Speed of light", "λ = Wavelength (nm)"],
+            sim: {
+                targetLabel: "E_ph", targetUnit: "eV",
+                inputs: [{ id: "lam", label: "λ (Wavelength)", unit: "nm", def: 550 }],
+                compute: (v) => v.lam > 0 ? 1240 / v.lam : 0
+            }
+        },
+        "fill factor": {
+            formula: "FF = \\frac{P_{max}}{V_{oc} \\cdot I_{sc}}",
+            purpose: "Measures how 'square' a solar cell's I–V curve is—higher Fill Factor means lower internal resistive losses.",
+            symbols: ["FF = Fill Factor (%)", "P_max = Max power (W)", "V_oc = Open-circuit voltage (V)", "I_sc = Short-circuit current (A)"],
+            sim: {
+                targetLabel: "FF", targetUnit: "%",
+                inputs: [{ id: "pmax", label: "P_max", unit: "W", def: 320 }, { id: "voc", label: "V_oc", unit: "V", def: 40 }, { id: "isc", label: "I_sc", unit: "A", def: 10 }],
+                compute: (v) => (v.voc * v.isc) > 0 ? (v.pmax / (v.voc * v.isc)) * 100 : 0
+            }
+        },
+        "dc-to-ac ratio": {
+            formula: "ILR = \\frac{P_{DC}}{P_{AC}}",
+            purpose: "Ratio of installed solar panel capacity (DC) to inverter rating (AC), balancing clipping against morning/evening yield.",
+            symbols: ["ILR = Inverter Loading Ratio", "P_DC = PV array DC capacity (MWp)", "P_AC = Inverter AC rating (MWac)"],
+            sim: {
+                targetLabel: "ILR", targetUnit: "ratio",
+                inputs: [{ id: "pdc", label: "P_DC", unit: "MWp", def: 125 }, { id: "pac", label: "P_AC", unit: "MWac", def: 100 }],
+                compute: (v) => v.pac > 0 ? v.pdc / v.pac : 0
+            }
+        },
+        "agri-photovoltaics": null,
+
+        // --- Wind ---
+        "betz limit": {
+            formula: "P_{max} = \\frac{16}{27} \\cdot \\frac{1}{2} \\rho A v^3",
+            purpose: "Sets the theoretical maximum fraction (59.3%) of kinetic energy any open wind turbine can extract from air.",
+            symbols: ["P_max = Theoretical max power (MW)", "ρ = Air density (kg/m^3)", "A = Swept area (m^2)", "v = Wind speed (m/s)"],
+            sim: {
+                targetLabel: "P_max", targetUnit: "MW",
+                inputs: [{ id: "rho", label: "ρ", unit: "kg/m³", def: 1.225 }, { id: "a", label: "Area A", unit: "m²", def: 12000 }, { id: "v", label: "Wind v", unit: "m/s", def: 10 }],
+                compute: (v) => ((16 / 27) * 0.5 * v.rho * v.a * Math.pow(v.v, 3)) / 1e6
+            }
+        },
+        "tip-speed ratio": {
+            formula: "\\lambda = \\frac{\\omega R}{v}",
+            purpose: "Relates the blade tip speed to the free-stream wind speed to optimize rotor aerodynamics.",
+            symbols: ["λ = Tip-speed ratio", "ω = Rotor angular speed (rad/s)", "R = Blade radius (m)", "v = Wind speed (m/s)"],
+            sim: {
+                targetLabel: "λ", targetUnit: "ratio",
+                inputs: [{ id: "w", label: "ω", unit: "rad/s", def: 1.5 }, { id: "r", label: "Radius R", unit: "m", def: 50 }, { id: "v", label: "Wind v", unit: "m/s", def: 10 }],
+                compute: (v) => v.v > 0 ? (v.w * v.r) / v.v : 0
+            }
+        },
+        "rotor swept area": {
+            formula: "A = \\pi R^2",
+            purpose: "Doubling blade length quadruples the wind capture area.",
+            symbols: ["A = Swept area (m^2)", "R = Blade radius (m)"],
+            sim: {
+                targetLabel: "A", targetUnit: "m²",
+                inputs: [{ id: "r", label: "Radius R", unit: "m", def: 60 }],
+                compute: (v) => Math.PI * v.r * v.r
+            }
         }
     };
 
@@ -382,9 +486,10 @@ window.VVEngine = (() => {
                 highSchoolAnalogy: t.highSchoolAnalogy || meta.hsAnalogy[0],
                 realLifeApplication: t.realLifeApplication || `Widely used in modern ${hall.toLowerCase()} installations and regional clean-energy networks.`,
                 realWorldMetric: t.realWorldMetric || meta.metric,
-                technicalFormula: t.technicalFormula || meta.formula,
-                formulaPurpose: t.formulaPurpose || meta.formulaPurpose,
-                formulaSymbols: Array.isArray(t.formulaSymbols) && t.formulaSymbols.length ? t.formulaSymbols : meta.formulaSymbols,
+                technicalFormula: t.technicalFormula || "",
+                formulaPurpose: t.formulaPurpose || "",
+                formulaSymbols: Array.isArray(t.formulaSymbols) ? t.formulaSymbols : [],
+                sim: t.sim || null,
                 tags: Array.isArray(t.tags) ? t.tags : [hall, "Clean Energy"],
                 relatedTermIds: Array.isArray(t.relatedTermIds) ? t.relatedTermIds : []
             });
@@ -402,6 +507,9 @@ window.VVEngine = (() => {
                 const nextName = meta.concepts[(i + 1) % meta.concepts.length];
                 const prevName = meta.concepts[(i - 1 + meta.concepts.length) % meta.concepts.length];
 
+                const exact = CONCEPT_FORMULAS[name.toLowerCase()];
+                const isConceptual = exact === null;
+
                 pushUnique({
                     id: slugify(name),
                     term: name,
@@ -412,9 +520,10 @@ window.VVEngine = (() => {
                     highSchoolAnalogy: `Think of ${name} ${meta.hsAnalogy[i % meta.hsAnalogy.length]}.`,
                     realLifeApplication: `Applied directly in ${tier.toLowerCase()}-to-utility ${hall.toLowerCase()} deployments working alongside ${nextName}.`,
                     realWorldMetric: meta.metric,
-                    technicalFormula: meta.formula,
-                    formulaPurpose: meta.formulaPurpose,
-                    formulaSymbols: meta.formulaSymbols,
+                    technicalFormula: isConceptual ? "" : (exact ? exact.formula : ""),
+                    formulaPurpose: isConceptual ? "" : (exact ? exact.purpose : ""),
+                    formulaSymbols: isConceptual ? [] : (exact ? exact.symbols : []),
+                    sim: (!isConceptual && exact && exact.sim) ? exact.sim : null,
                     tags: [hall, tier, "Clean Energy"],
                     relatedTermIds: [slugify(prevName), slugify(nextName)]
                 });
