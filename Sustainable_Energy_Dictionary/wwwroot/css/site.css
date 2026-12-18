@@ -842,13 +842,13 @@ body.theme-archive .vv-manuscript-frame {
 }
 
 /* =========================================================
-   3. Hover + Mobile Tap Reaction for All Card Symbols
+   3. Slower Hover + Mobile Tap Reaction for All Card Symbols
    ========================================================= */
 .vv-card .vv-watermark {
     transition:
-        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.42s ease,
-        color 0.42s ease;
+        transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.75s ease,
+        color 0.75s ease;
     transform-origin: center center;
 }
 
@@ -862,15 +862,16 @@ body.theme-archive .vv-manuscript-frame {
 
 .challenge-card:hover::after,
 .challenge-card:active::after,
+.challenge-card:focus-within::after,
 .challenge-card:focus-visible::after {
-    transform: translate(-6px, -6px) scale(1.14) rotate(-20deg);
-    color: rgba(212, 200, 165, 0.26);
+    transform: translate(-6px, -6px) scale(1.16) rotate(-22deg) !important;
+    color: rgba(212, 200, 165, 0.28) !important;
 }
 
-/* Faster press feedback on touchscreens so it reacts before opening */
+/* Slightly snappier press feedback on touchscreens */
 @media (hover: none) {
     .vv-card:active .vv-watermark,
     .challenge-card:active::after {
-        transition-duration: 0.14s;
+        transition-duration: 0.28s !important;
     }
 }
