@@ -816,22 +816,23 @@ body.theme-archive .vv-manuscript-frame {
     -webkit-overflow-scrolling: touch;
 }
 
-/* Guaranteed ⚔ watermark on the Daily Challenge card */
+/* Guaranteed ⚔ watermark on the Daily Challenge card (matches reference) */
 .challenge-card {
     position: relative !important;
     overflow: hidden !important;
 }
 .challenge-card .vv-watermark {
-    display: none !important; /* Avoid duplicate if span exists */
+    display: none !important;
 }
 .challenge-card::after {
     content: "⚔";
     position: absolute;
-    right: 14px;
-    bottom: -10px;
-    font-size: 6.5rem;
+    right: -12px;
+    bottom: -24px;
+    font-size: 7.5rem;
     line-height: 1;
-    color: rgba(234, 228, 216, 0.16);
+    color: rgba(212, 200, 165, 0.14);
+    transform: rotate(-12deg);
     pointer-events: none;
     z-index: 0;
 }
