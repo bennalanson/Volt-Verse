@@ -719,7 +719,7 @@ document.addEventListener("DOMContentLoaded", () => {
             c.innerHTML = cardHtml(JSON.parse(c.dataset.termJson), c.id === "dailyTopicCard");
         });
         await translateCardElements(document);
-        if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) renderModalBody(currentTerm);
+        if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
     }));
 
     // --- Term Reader Modal ---
@@ -738,9 +738,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (currentLang !== "en") {
             const nodes = document.querySelectorAll("#modalDefinitionPanel [data-tr]");
-            await Promise.all(Array.from(nodes).map(async el => {
-                el.innerHTML = formatMathText(await translateText(el.textContent, currentLang, "en"));
-            }));
+            const placeholders = document.querySelectorAll("#modalDefinitionPanel [data-tr-placeholder]");
+            const diagNodes = document.querySelectorAll("#modalDefinitionPanel .vv-diag-node[data-note]");
+            await Promise.all([
+                ...Array.from(nodes).map(async el => {
+                    el.innerHTML = formatMathText(await translateText(el.textContent, currentLang, "en"));
+                }),
+                ...Array.from(placeholders).map(async el => {
+                    el.placeholder = await translateText(el.getAttribute("placeholder"), currentLang, "en");
+                }),
+                ...Array.from(diagNodes).map(async btn => {
+                    btn.dataset.note = await translateText(btn.dataset.note, currentLang, "en");
+                })
+            ]);
         }
     }
 
@@ -763,15 +773,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="row g-2 align-items-end">
                     ${term.sim.inputs.map(inp => `
                         <div class="col-6 col-md-3">
-                            <label class="small text-muted d-block mb-1">${inp.label} (${inp.unit})</label>
+                            <label class="small text-muted d-block mb-1" data-tr>${inp.label} (${inp.unit})</label>
                             <input type="number" step="any" class="form-control form-control-sm vv-sim-in" data-sim-id="${inp.id}" value="${inp.def}">
                         </div>
                     `).join("")}
                     <div class="col-12 col-md-3">
-                        <button type="button" class="vv-nav-btn w-100 py-1" id="runSimBtn">Calculate ${term.sim.targetLabel}</button>
+                        <button type="button" class="vv-nav-btn w-100 py-1" id="runSimBtn" data-tr>Calculate ${term.sim.targetLabel}</button>
                     </div>
                 </div>
-                <div class="mt-2 small">Result: <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted">${term.sim.targetUnit}</span></div>
+                <div class="mt-2 small"><span data-tr>Result:</span> <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted">${term.sim.targetUnit}</span></div>
             </div>` : "";
 
         const sec2Html = hasFormula ? `
@@ -786,13 +796,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 <h5 class="vv-serif fw-bold mb-2" data-tr>II. Interactive System Diagram (Conceptual)</h5>
                 <p class="small text-muted mb-2" data-tr>This folio is conceptual rather than equation-based. Click each stage to inspect its role in ${term.category}:</p>
                 <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 my-2">
-                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Input stage: Primary resource or policy signal enters the ${term.category} system.">1. Input</button>
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-tr data-note="Input stage: Primary resource or policy signal enters the ${term.category} system.">1. Input</button>
                     <span>→</span>
-                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Core mechanism: ${term.term} shapes conversion, governance, or reliability.">2. ${formatMathText(term.term)}</button>
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-tr data-note="Core mechanism: ${term.term} shapes conversion, governance, or reliability.">2. ${formatMathText(term.term)}</button>
                     <span>→</span>
-                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Outcome: Delivers cleaner, lower-risk energy value to the grid and end users.">3. Grid Output</button>
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-tr data-note="Outcome: Delivers cleaner, lower-risk energy value to the grid and end users.">3. Grid Output</button>
                 </div>
-                <div id="diagNoteOut" class="small text-center mt-2 p-2 rounded" style="background:var(--vv-surface);border:1px dashed var(--vv-border);">Click any stage above to inspect it.</div>
+                <div id="diagNoteOut" class="small text-center mt-2 p-2 rounded" data-tr style="background:var(--vv-surface);border:1px dashed var(--vv-border);">Click any stage above to inspect it.</div>
             </div>`;
 
         panel.innerHTML = `
@@ -832,19 +842,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 </div>
                 <div class="mb-3">
                     <p class="small fw-semibold mb-1" data-tr>B. Fill in the Blank: ${q2Text}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" placeholder="e.g., increases"><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" data-tr-placeholder placeholder="e.g., increases"><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
                     <div class="small mt-1 quiz-res" id="fillFeedback"></div>
                 </div>
                 <div>
                     <p class="small fw-semibold mb-1" data-tr>C. Short Answer: ${q3Text}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
                     <div class="small mt-1 quiz-res" id="shortFeedback"></div>
                 </div>
                 ${term.sim ? `
                 <div class="mt-3 pt-2 border-top">
                     <p class="small fw-semibold mb-1" data-tr>D. Calculation Check: Using the simulator defaults above, what is ${term.sim.targetLabel} (${term.sim.targetUnit})?</p>
                     <div class="d-flex gap-2">
-                        <input type="number" step="any" class="form-control form-control-sm" id="calcAns" placeholder="Enter value in ${term.sim.targetUnit}">
+                        <input type="number" step="any" class="form-control form-control-sm" id="calcAns" data-tr-placeholder placeholder="Enter value in ${term.sim.targetUnit}">
                         <button type="button" class="vv-nav-btn" id="checkCalcBtn" data-tr>Check</button>
                     </div>
                     <div class="small mt-1 quiz-res" id="calcFeedback"></div>
@@ -852,7 +862,7 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div id="sec-related" class="vv-section-block mb-0">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>V. Connected Folios</h5>
-                <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted">Explore via Search.</span>'}</div>
+                <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted" data-tr>Explore via Search.</span>'}</div>
             </div>`;
         on("checkFillBtn", "click", () => {
             const val = (panel.querySelector("#fillBlankAns")?.value || "").toLowerCase();
