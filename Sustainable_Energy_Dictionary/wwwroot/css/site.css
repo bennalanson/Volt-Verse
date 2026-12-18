@@ -791,3 +791,27 @@ body.theme-archive .vv-manuscript-frame {
     margin-left: 0 !important;
     flex-shrink: 0;
 }
+
+/* Responsive & scrollable formulas, diagrams, and flashcards on all devices */
+.katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+    padding: 4px 0;
+    -webkit-overflow-scrolling: touch;
+}
+.vv-math-scroll {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    text-align: center;
+    padding: 2px 0;
+    -webkit-overflow-scrolling: touch;
+}
+#sec-formula,
+#sec-formula .d-flex,
+#flashcardModal .vv-fc-face {
+    overflow-x: auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
