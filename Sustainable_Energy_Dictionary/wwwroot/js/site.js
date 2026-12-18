@@ -214,6 +214,7 @@ document.addEventListener("DOMContentLoaded", () => {
         await translateAllUI();
         await translateCardElements(document);
         if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
+        if (document.getElementById("flashcardModal")?.classList.contains("show")) renderFc();
     });
 
     // --- Settings ---
@@ -722,6 +723,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         await translateCardElements(document);
         if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
+        if (document.getElementById("flashcardModal")?.classList.contains("show")) renderFc();
     }));
 
     // --- Term Reader Modal ---
@@ -946,21 +948,47 @@ document.addEventListener("DOMContentLoaded", () => {
         u.rate = 0.94; window.speechSynthesis.speak(u);
     });
 
-    // --- Flashcards (from Active Profile History) ---
+    // --- Flashcards (from Active Profile History + Live Translation) ---
     let fcDeck = [], fcIdx = 0;
-    const renderFc = () => {
-        const card = document.getElementById("fcCard"), front = document.getElementById("fcFront"), back = document.getElementById("fcBack"), counter = document.getElementById("fcCounter");
+    const renderFc = async () => {
+        const card = document.getElementById("fcCard"),
+              front = document.getElementById("fcFront"),
+              back = document.getElementById("fcBack"),
+              counter = document.getElementById("fcCounter"),
+              modalTitle = document.querySelector("#flashcardModal .modal-title"),
+              hintEl = document.querySelector("#flashcardModal .small.text-muted.mt-2.mb-3"),
+              prevBtn = document.getElementById("fcPrevBtn"),
+              shuffleBtn = document.getElementById("fcShuffleBtn"),
+              nextBtn = document.getElementById("fcNextBtn");
+
         card?.classList.remove("flipped");
+
+        if (modalTitle) modalTitle.textContent = `🗂 ${await tr("Study Flashcards")}`;
+        if (hintEl) hintEl.textContent = await tr("Click card to flip");
+        if (prevBtn) prevBtn.textContent = `← ${await tr("Prev")}`;
+        if (shuffleBtn) shuffleBtn.textContent = `⇄ ${await tr("Shuffle")}`;
+        if (nextBtn) nextBtn.textContent = `${await tr("Next")} →`;
+
         if (!fcDeck.length) {
-            if (counter) counter.textContent = "0 cards";
-            if (front) front.innerHTML = "Open at least one folio in this profile to build flashcards.";
+            if (counter) counter.textContent = await tr("0 cards");
+            if (front) front.innerHTML = await tr("Open at least one folio in this profile to build flashcards.");
             if (back) back.innerHTML = "";
             return;
         }
         const item = fcDeck[fcIdx], t = savedTermCache.get(item.query) || {};
-        if (counter) counter.textContent = `Card ${fcIdx + 1} of ${fcDeck.length} (${getActiveProfile().name})`;
-        if (front) front.innerHTML = `<span class="small text-muted mb-1">${item.category}</span><h4 class="fw-bold mb-0">${formatMathText(item.query)}</h4>`;
-        if (back) back.innerHTML = `<p class="small mb-2"><strong>Definition:</strong> ${formatMathText((currentLevel === "Professional" ? t.professionalDefinition : t.highSchoolDefinition) || "Opened in your reading trail.")}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>Formula:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
+        const rawDef = (currentLevel === "Professional" ? t.professionalDefinition : t.highSchoolDefinition) || "Opened in your reading trail.";
+        const [tCat, tTerm, tDef, tDefLbl, tFormLbl, tCardWord, tOfWord] = await Promise.all([
+            tr(item.category),
+            tr(item.query),
+            tr(rawDef),
+            tr("Definition"),
+            tr("Formula"),
+            tr("Card"),
+            tr("of")
+        ]);
+        if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${getActiveProfile().name})`;
+        if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
+        if (back) back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>${tFormLbl}:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
     };
     on("vv-open-flashcards", "click", () => { fcDeck = [...getHistory()]; fcIdx = 0; renderFc(); flashcardModal.show(); });
     on("fcStage", "click", () => document.getElementById("fcCard")?.classList.toggle("flipped"));
