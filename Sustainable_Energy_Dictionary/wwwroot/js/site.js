@@ -990,7 +990,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
         if (back) back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>${tFormLbl}:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
     };
-    on("vv-open-flashcards", "click", () => { fcDeck = [...getHistory()]; fcIdx = 0; renderFc(); flashcardModal.show(); });
+    on("vv-open-flashcards", "click", async () => {
+        try {
+            const fullPool = await VVEngine.search("");
+            fullPool.forEach(t => { if (t && t.term) savedTermCache.set(t.term, t); });
+        } catch { }
+        fcDeck = [...getHistory()];
+        fcIdx = 0;
+        renderFc();
+        flashcardModal.show();
+    });
     on("fcStage", "click", () => document.getElementById("fcCard")?.classList.toggle("flipped"));
     on("fcPrevBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx - 1 + fcDeck.length) % fcDeck.length; renderFc(); } });
     on("fcNextBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFc(); } });
