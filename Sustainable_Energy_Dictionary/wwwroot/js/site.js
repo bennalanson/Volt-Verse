@@ -3,9 +3,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const NOTES_KEY = "vv_card_notes_v1";
     let currentLevel = "HighSchool";
     let currentTier = "all";
+    let currentProgressFilter = "all"; // all | unread | read | finished
     let currentLang = localStorage.getItem(LANG_KEY) || "en";
     let currentTerm = null;
     let allTerms = [];
+    let fullCatalogTerms = [];
     let quizTimerInt = null;
     let quizActive = false;
     let quizSubmitted = false;
@@ -38,6 +40,113 @@ document.addEventListener("DOMContentLoaded", () => {
         .replace(/([A-Za-zηρΔβΩΦΣλμωαθγσετφπ\)])_([A-Za-z0-9]+)/g, "$1<sub>$2</sub>")
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^([A-Za-z0-9+\-]+)/g, "$1<sup>$2</sup>");
+
+    // --- Inject subtle CSS for drifting Atlas clouds & badge seals ---
+    if (!document.getElementById("vv-atlas-badge-styles")) {
+        const st = document.createElement("style");
+        st.id = "vv-atlas-badge-styles";
+        st.textContent = `
+            @keyframes vvCloudDrift { 0% { transform: translateX(0px); } 50% { transform: translateX(22px); } 100% { transform: translateX(0px); } }
+            .vv-atlas-cloud { animation: vvCloudDrift 18s ease-in-out infinite; }
+            .vv-atlas-cloud.slow { animation-duration: 26s; }
+            body.no-motion .vv-atlas-cloud { animation: none !important; }
+            .vv-badge-card { background: var(--vv-surface-soft); border: 1px solid var(--vv-border); border-radius: 10px; padding: 10px 6px; text-align: center; transition: transform .18s ease, opacity .18s ease; height: 100%; }
+            .vv-badge-card.locked { opacity: 0.42; filter: grayscale(0.85); }
+            .vv-badge-card.unlocked { border-color: #9C7A4C; box-shadow: 0 2px 8px rgba(156,122,76,0.16); }
+            .vv-badge-card.unlocked:hover { transform: translateY(-2px); }
+        `;
+        document.head.appendChild(st);
+    }
+
+    // --- Atlas Map Enhancer (Carved Bay, Guildhall, Nuclear Citadel, 3 Tree Types, Extra Ships, Drifting Clouds) ---
+    function enhanceAtlasMap() {
+        const world = document.getElementById("atlasWorld");
+        if (!world || document.getElementById("vv-atlas-enhancements")) return;
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const overlay = document.createElementNS(svgNS, "svg");
+        overlay.id = "vv-atlas-enhancements";
+        overlay.setAttribute("viewBox", "0 0 1700 1020");
+        overlay.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;";
+
+        const make = (tag, attrs = {}, parent = overlay) => {
+            const el = document.createElementNS(svgNS, tag);
+            Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+            parent.appendChild(el);
+            return el;
+        };
+
+        // 1. Carved C-shaped Bay shoreline arcs & wave hatching (Hydro & Marine cove)
+        const bayGroup = make("g", { opacity: "0.75" });
+        make("path", { d: "M 330 690 C 260 720, 260 800, 340 835 C 395 855, 455 835, 470 790", fill: "rgba(116,162,175,0.22)", stroke: "#3b5b63", "stroke-width": "2.4" }, bayGroup);
+        make("path", { d: "M 340 715 C 292 738, 292 786, 350 812", fill: "none", stroke: "#4a6f78", "stroke-width": "1.2", "stroke-dasharray": "8 6" }, bayGroup);
+        make("path", { d: "M 358 738 C 325 752, 325 776, 365 792", fill: "none", stroke: "#4a6f78", "stroke-width": "1.1", "stroke-dasharray": "5 5" }, bayGroup);
+        make("path", { d: "M 455 790 L 420 778 M 428 776 L 424 786 M 440 780 L 436 790", stroke: "#4a3b2a", "stroke-width": "2" }, bayGroup);
+
+        // 2. Policy & Economics Guildhall Buildings Cluster
+        const guildGroup = make("g", { transform: "translate(780, 560)", opacity: "0.9" });
+        make("rect", { x: "-26", y: "-14", width: "52", height: "28", fill: "#e9dec6", stroke: "#3a2e20", "stroke-width": "1.8" }, guildGroup);
+        make("polygon", { points: "-30,-14 0,-34 30,-14", fill: "#853A2B", stroke: "#3a2e20", "stroke-width": "1.8" }, guildGroup);
+        make("path", { d: "M -14 14 L -14 -2 M 0 14 L 0 -2 M 14 14 L 14 -2", stroke: "#3a2e20", "stroke-width": "1.5" }, guildGroup);
+        make("rect", { x: "-46", y: "-4", width: "20", height: "18", fill: "#efe6d2", stroke: "#3a2e20", "stroke-width": "1.4" }, guildGroup);
+        make("polygon", { points: "-48,-4 -36,-14 -24,-4", fill: "#6b4e23", stroke: "#3a2e20", "stroke-width": "1.4" }, guildGroup);
+        make("path", { d: "M 28 14 L 28 -28 L 42 -22 L 28 -16", fill: "#9C7A4C", stroke: "#3a2e20", "stroke-width": "1.4" }, guildGroup);
+
+        // 3. Nuclear & Fusion Citadel (Twin Cooling Towers + Containment Dome)
+        const nucGroup = make("g", { transform: "translate(1160, 310)", opacity: "0.92" });
+        make("path", { d: "M -42 18 Q -30 -8 -36 -30 L -16 -30 Q -22 -8 -10 18 Z", fill: "#dcd4c3", stroke: "#2c312e", "stroke-width": "1.8" }, nucGroup);
+        make("path", { d: "M 10 18 Q 22 -8 16 -30 L 36 -30 Q 30 -8 42 18 Z", fill: "#dcd4c3", stroke: "#2c312e", "stroke-width": "1.8" }, nucGroup);
+        make("path", { d: "M -12 18 A 14 14 0 0 1 12 18 Z", fill: "#c8bfa9", stroke: "#2c312e", "stroke-width": "1.8" }, nucGroup);
+        make("path", { d: "M -26 -35 C -30 -44, -20 -48, -24 -56", fill: "none", stroke: "#7a857e", "stroke-width": "1.6", opacity: "0.7" }, nucGroup);
+        make("path", { d: "M 26 -35 C 22 -44, 32 -48, 28 -56", fill: "none", stroke: "#7a857e", "stroke-width": "1.6", opacity: "0.7" }, nucGroup);
+
+        // 4. Three Tree Styles & Dense Forests (Deciduous, Northern Pine, Coastal Windswept)
+        const drawDeciduous = (x, y, s = 1, parent) => {
+            make("circle", { cx: x, cy: y - 4 * s, r: 8 * s, fill: "#6e8762", stroke: "#2f3d28", "stroke-width": "1.2" }, parent);
+            make("line", { x1: x, y1: y + 3 * s, x2: x, y2: y + 9 * s, stroke: "#3e2f1e", "stroke-width": "1.6" }, parent);
+        };
+        const drawPine = (x, y, s = 1, parent) => {
+            make("polygon", { points: `${x},${y - 16 * s} ${x - 7 * s},${y + 4 * s} ${x + 7 * s},${y + 4 * s}`, fill: "#466348", stroke: "#233324", "stroke-width": "1.1" }, parent);
+            make("line", { x1: x, y1: y + 4 * s, x2: x, y2: y + 9 * s, stroke: "#3e2f1e", "stroke-width": "1.4" }, parent);
+        };
+        const drawCoastalTree = (x, y, s = 1, parent) => {
+            make("path", { d: `M ${x} ${y + 8 * s} Q ${x + 4 * s} ${y} ${x + 8 * s} ${y - 6 * s}`, fill: "none", stroke: "#3e2f1e", "stroke-width": "1.5" }, parent);
+            make("ellipse", { cx: x + 10 * s, cy: y - 7 * s, rx: 7 * s, ry: 4 * s, fill: "#7d9468", stroke: "#2f3d28", "stroke-width": "1.1" }, parent);
+        };
+        const forestGroup = make("g", { opacity: "0.78" });
+        const pineGroves = [[520, 210], [545, 222], [568, 206], [600, 225], [625, 212], [940, 185], [968, 198], [992, 180], [1020, 194], [1045, 178]];
+        const deciduousGroves = [[620, 420], [648, 435], [672, 418], [696, 442], [910, 460], [935, 476], [962, 455], [985, 478], [1012, 462], [1280, 620], [1308, 636], [1335, 618]];
+        const coastalGroves = [[240, 560], [268, 578], [490, 825], [1420, 740], [1455, 760]];
+        pineGroves.forEach(([x, y]) => drawPine(x, y, 1.05, forestGroup));
+        deciduousGroves.forEach(([x, y]) => drawDeciduous(x, y, 1.1, forestGroup));
+        coastalGroves.forEach(([x, y]) => drawCoastalTree(x, y, 1.0, forestGroup));
+
+        // 5. Extra Ships along Sea Lanes with Wake Dashes
+        const drawShip = (x, y, s = 1, parent) => {
+            const g = make("g", { transform: `translate(${x}, ${y}) scale(${s})` }, parent);
+            make("path", { d: "M -18 6 Q 0 14 18 6 L 12 0 L -12 0 Z", fill: "#7a5b38", stroke: "#2c2217", "stroke-width": "1.3" }, g);
+            make("line", { x1: "0", y1: "0", x2: "0", y2: "-22", stroke: "#2c2217", "stroke-width": "1.5" }, g);
+            make("path", { d: "M 0 -20 Q 12 -10 0 -2 Z", fill: "#f5efe0", stroke: "#2c2217", "stroke-width": "1.1" }, g);
+            make("path", { d: "M -24 10 L -38 10 M -22 14 L -32 14", stroke: "#4a6f78", "stroke-width": "1.1", "stroke-dasharray": "4 3" }, g);
+        };
+        const shipGroup = make("g", { opacity: "0.86" });
+        drawShip(185, 740, 1.0, shipGroup);
+        drawShip(145, 360, 0.85, shipGroup);
+        drawShip(1520, 490, 0.95, shipGroup);
+        drawShip(1440, 860, 0.8, shipGroup);
+
+        // 6. Drifting Parchment Clouds
+        const drawCloud = (x, y, s = 1, slow = false) => {
+            const g = make("g", { class: `vv-atlas-cloud${slow ? " slow" : ""}`, transform: `translate(${x}, ${y}) scale(${s})`, opacity: "0.55" });
+            make("path", { d: "M -36 10 C -46 10, -48 -6, -32 -8 C -28 -24, -4 -26, 6 -12 C 20 -20, 42 -10, 38 10 Z", fill: "#faf6ec", stroke: "#b8ac92", "stroke-width": "1.2" }, g);
+        };
+        drawCloud(260, 120, 1.25, false);
+        drawCloud(1360, 145, 1.4, true);
+        drawCloud(150, 890, 1.1, true);
+        drawCloud(1510, 830, 1.2, false);
+
+        world.appendChild(overlay);
+    }
 
     // Numerical inverse solver (secant method) so ANY formula can solve for a missing input variable
     function solveForInput(sim, knownVals, solveId, targetGoal) {
@@ -168,13 +277,49 @@ document.addEventListener("DOMContentLoaded", () => {
         return { prompt, options, outlier };
     }
 
-    // --- Multi-Profile History Store (Switchable Histories + Algorithm) ---
+    // --- Intricate Badge Vault Definitions (Per-Profile) ---
+    const CATEGORY_BADGES = {
+        "Solar": { name: "Helios Warden", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="10" fill="#d9a441" stroke="#4a3515" stroke-width="2"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5" stroke="#855b1e" stroke-width="2.4" stroke-linecap="round"/></svg>` },
+        "Wind": { name: "Zephyr Architect", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="4" fill="#1D3A2D"/><path d="M24 20 L20 6 L28 10 Z M27 26 L41 32 L34 38 Z M21 26 L7 32 L14 38 Z" fill="#6b9484" stroke="#1D3A2D" stroke-width="1.6"/></svg>` },
+        "Grid Storage": { name: "Voltaic Archivist", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><rect x="12" y="10" width="24" height="30" rx="4" fill="#e6dcc6" stroke="#1D3A2D" stroke-width="2"/><rect x="19" y="5" width="10" height="5" fill="#1D3A2D"/><polygon points="26,15 17,27 24,27 21,36 31,23 24,23" fill="#c9963b" stroke="#4a3515" stroke-width="1.2"/></svg>` },
+        "Hydrogen": { name: "Electrolysis Alchemist", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><polygon points="24,5 40,14 40,34 24,43 8,34 8,14" fill="#dbe9eb" stroke="#2c5359" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="bold" fill="#1f3b40">H₂</text></svg>` },
+        "Policy & Economics": { name: "Charter of the Grid", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#853A2B" stroke="#3a1710" stroke-width="2"/><path d="M15 28h18M24 14v18M16 19l8-3 8 3" stroke="#f4e6c9" stroke-width="2" fill="none"/></svg>` },
+        "Geothermal": { name: "Magma Cartographer", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#f0d9c8" stroke="#6e2e1d" stroke-width="2"/><path d="M10 30 Q24 18 38 30 M14 22 Q24 10 34 22" fill="none" stroke="#853A2B" stroke-width="2.2"/></svg>` },
+        "Hydro & Marine": { name: "Tidal Navigator", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#d3e6ea" stroke="#284d57" stroke-width="2"/><path d="M10 26 Q17 18 24 26 T38 26 M10 33 Q17 25 24 33 T38 33" fill="none" stroke="#284d57" stroke-width="2.2"/></svg>` },
+        "Nuclear & Fusion": { name: "Tokamak Sovereign", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><ellipse cx="24" cy="24" rx="18" ry="8" fill="none" stroke="#1D3A2D" stroke-width="1.8" transform="rotate(0 24 24)"/><ellipse cx="24" cy="24" rx="18" ry="8" fill="none" stroke="#1D3A2D" stroke-width="1.8" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="18" ry="8" fill="none" stroke="#1D3A2D" stroke-width="1.8" transform="rotate(-60 24 24)"/><circle cx="24" cy="24" r="4" fill="#c9963b"/></svg>` },
+        "Grid Physics": { name: "Ohm’s Keeper", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#efe9da" stroke="#3a2e20" stroke-width="2"/><text x="24" y="31" text-anchor="middle" font-size="22" font-family="Georgia,serif" fill="#1D3A2D">Ω</text></svg>` }
+    };
+
+    function computeEarnedBadges() {
+        const mastery = getMasteryMap();
+        const finishedNames = Object.keys(mastery).filter(k => mastery[k]?.finished);
+        const finishedCount = finishedNames.length;
+        const perfectCount = Object.values(mastery).filter(m => m && m.score === m.total && m.total >= 6).length;
+        const badges = [];
+
+        badges.push({ id: "spark", name: "First Spark", desc: "Finish 1 folio", unlocked: finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><polygon points="24,4 30,18 44,24 30,30 24,44 18,30 4,24 18,18" fill="#d9a441" stroke="#4a3515" stroke-width="1.8"/></svg>` });
+        badges.push({ id: "apprentice", name: "Apprentice", desc: "Finish 5 folios", unlocked: finishedCount >= 5, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#6b9484" stroke="#1D3A2D" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">V</text></svg>` });
+        badges.push({ id: "journeyman", name: "Journeyman", desc: "Finish 15 folios", unlocked: finishedCount >= 15, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#853A2B" stroke="#3a1710" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="bold" fill="#f4e6c9">XV</text></svg>` });
+        badges.push({ id: "perfectionist", name: "Perfectionist", desc: "Score 6/6 on 3 folios", unlocked: perfectCount >= 3, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><path d="M24 6l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z" fill="#c9963b" stroke="#4a3515" stroke-width="1.8"/></svg>` });
+        badges.push({ id: "polyglot", name: "Polyglot Scholar", desc: "Study in another language", unlocked: currentLang !== "en" && finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#dce7ec" stroke="#284d57" stroke-width="2"/><path d="M8 24h32M24 8c6 6 6 26 0 32M24 8c-6 6-6 26 0 32" fill="none" stroke="#284d57" stroke-width="1.6"/></svg>` });
+
+        const catalog = fullCatalogTerms.length ? fullCatalogTerms : allTerms;
+        Object.entries(CATEGORY_BADGES).forEach(([cat, meta]) => {
+            const catTerms = catalog.filter(t => t.category === cat);
+            const doneInCat = catTerms.filter(t => mastery[t.term]?.finished).length;
+            const unlocked = catTerms.length > 0 && doneInCat >= catTerms.length;
+            badges.push({ id: `cat_${cat}`, name: meta.name, desc: `${cat} (${doneInCat}/${catTerms.length || "?"})`, unlocked, icon: meta.icon });
+        });
+        return badges;
+    }
+
+    // --- Multi-Profile History Store (Switchable Histories + Algorithm + Badges/Mastery) ---
     function loadProfiles() {
         try {
             const p = JSON.parse(localStorage.getItem(PROFILES_KEY));
             if (Array.isArray(p) && p.length) return p;
         } catch { }
-        return [{ id: "default", name: `History 1 (${new Date().toLocaleDateString()})`, createdAt: new Date().toISOString(), history: [], quizzes: [] }];
+        return [{ id: "default", name: `History 1 (${new Date().toLocaleDateString()})`, createdAt: new Date().toISOString(), history: [], quizzes: [], mastery: {} }];
     }
     function saveProfiles(profiles) {
         localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
@@ -193,6 +338,31 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const getHistory = () => getActiveProfile().history || [];
     const getQuizHistory = () => getActiveProfile().quizzes || [];
+    const getMasteryMap = () => getActiveProfile().mastery || {};
+    const isCardRead = (termName) => getHistory().some(h => h.query === termName);
+    const getCardMastery = (termName) => (getMasteryMap()[termName] || null);
+    const getCardStatus = (termName) => {
+        const m = getCardMastery(termName);
+        if (m && m.finished) return "finished";
+        if (isCardRead(termName)) return "read";
+        return "unread";
+    };
+    const saveCardMastery = (termName, score, total, finished) => {
+        const profiles = loadProfiles();
+        const id = getActiveProfileId();
+        const p = profiles.find(x => x.id === id) || profiles[0];
+        if (!p.mastery) p.mastery = {};
+        const prev = p.mastery[termName];
+        const bestScore = prev ? Math.max(prev.score || 0, score) : score;
+        p.mastery[termName] = {
+            score: bestScore,
+            total: total || 6,
+            finished: Boolean(finished || (prev && prev.finished)),
+            updatedAt: new Date().toISOString()
+        };
+        saveProfiles(profiles);
+        refreshVisibleCardBadges();
+    };
     const saveHistory = (term, category) => {
         const profiles = loadProfiles();
         const id = getActiveProfileId();
@@ -209,6 +379,18 @@ document.addEventListener("DOMContentLoaded", () => {
         p.quizzes = [entry, ...(p.quizzes || [])].slice(0, 30);
         saveProfiles(profiles);
     };
+
+    const STATUS_LABELS = {
+        en: { all: "All", unread: "Unread", read: "Read", finished: "Finished" },
+        id: { all: "Semua", unread: "Belum Dibaca", read: "Dibaca", finished: "Selesai" },
+        "zh-CN": { all: "全部", unread: "未读", read: "已读", finished: "已完成" },
+        "zh-TW": { all: "全部", unread: "未讀", read: "已讀", finished: "已完成" },
+        de: { all: "Alle", unread: "Ungelesen", read: "Gelesen", finished: "Abgeschlossen" },
+        fr: { all: "Tous", unread: "Non lu", read: "Lu", finished: "Terminé" },
+        es: { all: "Todos", unread: "Sin leer", read: "Leído", finished: "Completado" },
+        pt: { all: "Todos", unread: "Não lido", read: "Lido", finished: "Concluído" }
+    };
+    const getStatusLabel = (key) => (STATUS_LABELS[currentLang] || STATUS_LABELS.en)[key] || key;
 
     const EMBLEMS = {
         "Solar": "☉", "Wind": "𖣘", "Grid Storage": "⚡", "Hydrogen": "H<sub>2</sub>",
@@ -247,6 +429,45 @@ document.addEventListener("DOMContentLoaded", () => {
     const todayKey = new Date().toISOString().slice(0, 10);
     const dateBadge = document.getElementById("dailyChallengeDateBadge");
     if (dateBadge) dateBadge.textContent = `Daily Trial · ${todayKey}`;
+
+    function ensureProgressFilterBar() {
+        if (document.getElementById("vvProgressFilterBar")) return;
+        const anchor = recommendationsGrid?.parentElement;
+        if (!anchor) return;
+        const bar = document.createElement("div");
+        bar.id = "vvProgressFilterBar";
+        bar.className = "d-flex flex-wrap align-items-center gap-2 mb-3";
+        bar.innerHTML = ["all", "unread", "read", "finished"].map(k =>
+            `<button type="button" class="vv-nav-btn py-1 px-2 small vv-prog-filter ${k === "all" ? "active" : ""}" data-prog="${k}">${getStatusLabel(k)}</button>`
+        ).join("");
+        anchor.insertBefore(bar, recommendationsGrid);
+        bar.querySelectorAll(".vv-prog-filter").forEach(btn => {
+            btn.addEventListener("click", () => {
+                bar.querySelectorAll(".vv-prog-filter").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                currentProgressFilter = btn.dataset.prog;
+                if ((searchInput?.value || "").trim() || categoryFilter?.value) performSearch();
+                else renderGrid(recommendationsGrid, allTerms);
+            });
+        });
+    }
+    ensureProgressFilterBar();
+
+    function updateProgressFilterLabels() {
+        document.querySelectorAll(".vv-prog-filter").forEach(btn => {
+            btn.textContent = getStatusLabel(btn.dataset.prog);
+        });
+    }
+
+    function refreshVisibleCardBadges() {
+        document.querySelectorAll(".vv-card[data-term-json]").forEach(c => {
+            try {
+                const term = JSON.parse(c.dataset.termJson);
+                c.innerHTML = cardHtml(term, c.id === "dailyTopicCard");
+            } catch { }
+        });
+        if (currentLang !== "en") translateCardElements(document);
+    }
 
     ["termModal", "historyModal", "quizModal", "settingsModal", "atlasModal", "flashcardModal"].forEach(id => {
         const el = document.getElementById(id);
@@ -323,6 +544,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const t = btn.dataset.tier;
             if (t !== "all") btn.textContent = getTierLabel(t);
         });
+        updateProgressFilterLabels();
     }
 
     async function translateCardElements(container) {
@@ -334,7 +556,13 @@ document.addEventListener("DOMContentLoaded", () => {
             const titleEl = card.querySelector(".vv-card-title");
             const bodyEl = card.querySelector("p");
             const badgeEl = card.querySelector(".tier-badge");
+            const statusEl = card.querySelector(".vv-status-badge");
             if (badgeEl) badgeEl.textContent = getTierLabel(getTier(term));
+            if (statusEl) {
+                const st = statusEl.dataset.status;
+                if (st === "read") statusEl.textContent = `✓ ${getStatusLabel("read")}`;
+                if (st === "finished") statusEl.textContent = `★ ${getStatusLabel("finished")}`;
+            }
             if (currentLang === "en") {
                 if (titleEl) titleEl.innerHTML = formatMathText(term.term);
                 if (bodyEl) bodyEl.innerHTML = formatMathText(rawBody);
@@ -614,9 +842,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (e.touches.length === 0) isDragging = false;
         });
     }
-    on("atlasModal", "shown.bs.modal", applyAtlasTransform);
-    on("vv-open-atlas", "click", () => atlasModal.show());
-    on("heroAtlasBtn", "click", () => atlasModal.show());
+    on("atlasModal", "shown.bs.modal", () => { enhanceAtlasMap(); applyAtlasTransform(); });
+    on("vv-open-atlas", "click", () => { enhanceAtlasMap(); atlasModal.show(); });
+    on("heroAtlasBtn", "click", () => { enhanceAtlasMap(); atlasModal.show(); });
 
     document.querySelectorAll(".vv-map-pin").forEach(pin => {
         pin.addEventListener("click", async () => {
@@ -630,8 +858,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // --- History Modal & Profile Switching (Recalculates Recommendations!) ---
-    function renderHistoryModal() {
+    // --- History Modal & Profile Switching (with Per-Profile Badge Vault) ---
+    async function renderHistoryModal() {
         const profiles = loadProfiles();
         const activeId = getActiveProfileId();
         const selectEl = document.getElementById("historyProfileSelect");
@@ -644,14 +872,43 @@ document.addEventListener("DOMContentLoaded", () => {
         const container = document.getElementById("historyList");
         if (!container) return;
 
+        const badges = computeEarnedBadges();
+        const unlockedCount = badges.filter(b => b.unlocked).length;
+        const [tBadgesTitle, tTrailTitle, tChalTitle, tUnlockedLbl] = await Promise.all([
+            tr("Earned Badges & Seals"),
+            tr("Reading Trail"),
+            tr("Challenges & Reviews"),
+            tr("unlocked")
+        ]);
+
+        const badgeGridHtml = `<div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-bold mb-0">🏅 ${tBadgesTitle}</h6>
+                <span class="small text-muted">${unlockedCount}/${badges.length} ${tUnlockedLbl}</span>
+            </div>
+            <div class="row g-2">
+                ${badges.map(b => `<div class="col-4 col-sm-3 col-md-2">
+                    <div class="vv-badge-card ${b.unlocked ? "unlocked" : "locked"}" title="${b.desc}">
+                        <div class="mb-1">${b.icon}</div>
+                        <div class="fw-bold" style="font-size:0.68rem;line-height:1.15;">${b.name}</div>
+                        <div class="text-muted" style="font-size:0.6rem;">${b.desc}</div>
+                    </div>
+                </div>`).join("")}
+            </div>
+        </div><hr>`;
+
         const readingHtml = list.length
-            ? list.map((h, i) => `<div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
-                <div><strong>${formatMathText(h.query)}</strong><div class="small text-muted">${h.category} · ${new Date(h.timestamp).toLocaleString()}</div></div>
+            ? list.map((h, i) => {
+                const m = getCardMastery(h.query);
+                const mBadge = m ? `<span class="badge ms-1" style="background:rgba(29,58,45,0.12);color:#1D3A2D;border:1px solid rgba(29,58,45,0.3);font-size:0.7rem;">${m.finished ? "★ " : ""}${m.score}/${m.total}</span>` : "";
+                return `<div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
+                <div><strong>${formatMathText(h.query)}</strong>${mBadge}<div class="small text-muted">${h.category} · ${new Date(h.timestamp).toLocaleString()}</div></div>
                 <div class="d-flex gap-1">
                     <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal')).hide();">Open</button>
                     <button class="btn btn-sm btn-outline-danger py-1 px-2 del-hist-btn" data-idx="${i}" title="Remove item">×</button>
                 </div>
-              </div>`).join("")
+              </div>`;
+            }).join("")
             : `<p class="text-muted small py-2 mb-0">No reading trail in this profile yet.</p>`;
 
         const challengeHtml = qList.length
@@ -669,12 +926,16 @@ document.addEventListener("DOMContentLoaded", () => {
               </div>`).join("")
             : `<p class="text-muted small py-2 mb-0">No completed challenges in this profile yet.</p>`;
 
-        container.innerHTML = `<h6 class="fw-bold mb-2">Reading Trail</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">Challenges & Reviews</h6>${challengeHtml}`;
+        container.innerHTML = `${badgeGridHtml}<h6 class="fw-bold mb-2">${tTrailTitle}</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">${tChalTitle}</h6>${challengeHtml}`;
 
         container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = () => {
             if (!confirm("Remove this entry from this profile?")) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
-            if (p) { p.history.splice(+btn.dataset.idx, 1); saveProfiles(profs); loadRecs(); renderHistoryModal(); }
+            if (p) {
+                const removed = p.history.splice(+btn.dataset.idx, 1)[0];
+                if (removed && p.mastery) delete p.mastery[removed.query];
+                saveProfiles(profs); loadRecs(); refreshVisibleCardBadges(); renderHistoryModal();
+            }
         });
         container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = () => {
             if (!confirm("Delete this challenge record and its review?")) return;
@@ -696,17 +957,19 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(ACTIVE_PROFILE_KEY, e.target.value);
         renderHistoryModal();
         loadRecs();
+        refreshVisibleCardBadges();
     });
     on("newProfileBtn", "click", () => {
         const profiles = loadProfiles();
         const name = prompt("Name this new history profile:", `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`);
         if (!name) return;
         const id = `p_${Date.now()}`;
-        profiles.push({ id, name: name.trim(), createdAt: new Date().toISOString(), history: [], quizzes: [] });
+        profiles.push({ id, name: name.trim(), createdAt: new Date().toISOString(), history: [], quizzes: [], mastery: {} });
         saveProfiles(profiles);
         localStorage.setItem(ACTIVE_PROFILE_KEY, id);
         renderHistoryModal();
         loadRecs();
+        refreshVisibleCardBadges();
     });
     on("deleteProfileBtn", "click", () => {
         const profiles = loadProfiles();
@@ -719,6 +982,7 @@ document.addEventListener("DOMContentLoaded", () => {
         localStorage.setItem(ACTIVE_PROFILE_KEY, next[0].id);
         renderHistoryModal();
         loadRecs();
+        refreshVisibleCardBadges();
     });
 
     const clearConfirmBar = document.getElementById("clearConfirmBar");
@@ -727,8 +991,9 @@ document.addEventListener("DOMContentLoaded", () => {
     on("confirmClearNo", "click", () => { clearConfirmBar?.classList.add("d-none"); clearHistoryBtn?.classList.remove("d-none"); });
     on("confirmClearYes", "click", () => {
         const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
-        if (p) { p.history = []; p.quizzes = []; saveProfiles(profs); }
+        if (p) { p.history = []; p.quizzes = []; p.mastery = {}; saveProfiles(profs); }
         loadRecs();
+        refreshVisibleCardBadges();
         historyModal.hide();
     });
 
@@ -750,19 +1015,29 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // --- Cards, Daily & Recommendations (Static VVEngine) ---
+    const statusSortRank = (termName) => { const st = getCardStatus(termName); return st === "unread" ? 0 : st === "read" ? 1 : 2; };
+
     const cardHtml = (term, featured = false) => {
         const emblem = EMBLEMS[term.category] || "✦", tier = getTier(term);
         const body = currentLevel === "HighSchool" ? term.highSchoolDefinition : term.professionalDefinition;
+        const status = getCardStatus(term.term);
+        const mastery = getCardMastery(term.term);
+        let statusBadgeHtml = "";
+        if (status === "finished") statusBadgeHtml = `<span class="badge vv-status-badge" data-status="finished" style="background:rgba(29,58,45,0.14);color:#1D3A2D;border:1px solid rgba(29,58,45,0.38);font-weight:600;letter-spacing:0.02em;">★ ${getStatusLabel("finished")}</span>`;
+        else if (status === "read") statusBadgeHtml = `<span class="badge vv-status-badge" data-status="read" style="background:rgba(156,122,76,0.14);color:#6B4E23;border:1px solid rgba(156,122,76,0.38);font-weight:600;letter-spacing:0.02em;">✓ ${getStatusLabel("read")}</span>`;
+        const scoreBadgeHtml = mastery ? `<span class="badge vv-score-badge" style="background:rgba(29,58,45,0.08);color:#1D3A2D;border:1px solid rgba(29,58,45,0.28);font-weight:700;">${mastery.score}/${mastery.total}</span>` : "";
+
         return `<span class="vv-watermark" aria-hidden="true">${emblem}</span>
             <div class="vv-card-body">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <h5 class="vv-card-title">${formatMathText(term.term)}</h5>
-                    <span class="tier-badge tier-${tier.toLowerCase()}">${getTierLabel(tier)}</span>
+                    <h5 class="vv-card-title mb-0">${formatMathText(term.term)}</h5>
+                    <span class="tier-badge tier-${tier.toLowerCase()} flex-shrink-0">${getTierLabel(tier)}</span>
                 </div>
                 <p class="small mb-2">${formatMathText(body)}</p>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <span class="badge bg-light border">${term.category}</span>
                     ${featured && term.realWorldMetric ? `<span class="badge bg-dark">${formatMathText(term.realWorldMetric)}</span>` : ""}
+                    ${statusBadgeHtml}${scoreBadgeHtml}
                 </div>
             </div>`;
     };
@@ -770,7 +1045,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function renderGrid(container, terms, skipTierFilter = false, fromAtlas = false) {
         if (!container) return;
         container.innerHTML = "";
-        const filtered = (skipTierFilter || currentTier === "all") ? terms : terms.filter(t => getTier(t) === currentTier);
+        let filtered = (skipTierFilter || currentTier === "all") ? [...terms] : terms.filter(t => getTier(t) === currentTier);
+        if (!skipTierFilter && currentProgressFilter !== "all") filtered = filtered.filter(t => getCardStatus(t.term) === currentProgressFilter);
+        filtered.sort((a, b) => statusSortRank(a.term) - statusSortRank(b.term));
         if (!filtered.length) { container.innerHTML = `<div class="col-12"><p class="text-muted">No folios match this filter.</p></div>`; return; }
         filtered.forEach((t, i) => {
             const col = document.createElement("div"); col.className = "col-md-6 col-lg-4";
@@ -806,11 +1083,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 VVEngine.getRecommendations(getHistory()),
                 VVEngine.search("")
             ]);
+            fullCatalogTerms = pool;
             const picked = [];
             const addUnique = (item) => { if (item && !picked.some(p => p.id === item.id) && picked.length < 6) picked.push(item); };
-            addUnique(recs.find(t => getTier(t) === "Hard") || pool.find(t => getTier(t) === "Hard"));
-            addUnique(recs.find(t => getTier(t) === "Geek") || pool.find(t => getTier(t) === "Geek"));
-            recs.forEach(addUnique); pool.forEach(addUnique);
+            const unreadRecs = [...recs, ...pool].filter(t => getCardStatus(t.term) === "unread");
+            addUnique(unreadRecs.find(t => getTier(t) === "Hard") || recs.find(t => getTier(t) === "Hard") || pool.find(t => getTier(t) === "Hard"));
+            addUnique(unreadRecs.find(t => getTier(t) === "Geek") || recs.find(t => getTier(t) === "Geek") || pool.find(t => getTier(t) === "Geek"));
+            unreadRecs.forEach(addUnique); recs.forEach(addUnique); pool.forEach(addUnique);
             allTerms = picked;
             picked.forEach(t => savedTermCache.set(t.term, t));
             renderGrid(recommendationsGrid, allTerms);
@@ -872,6 +1151,7 @@ document.addEventListener("DOMContentLoaded", () => {
         currentTerm = term;
         savedTermCache.set(term.term, term);
         saveHistory(term.term, term.category);
+        refreshVisibleCardBadges();
         loadRecs();
         const title = currentLang === "en" ? term.term : await translateText(term.term, currentLang, "en");
         const mTitle = document.getElementById("modalTermTitle");
@@ -923,7 +1203,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const noteKey = `${term.term}__${currentLevel}`;
         const savedNote = loadCardNotes()[noteKey] || "";
 
-        // --- Unique Per-Card Quiz Builders (6 Distinct Question Styles!) ---
+        const cardAttempt = { a: null, b: null, c: null, d: null, e: null, f: null };
+        const recordQuestionAttempt = (qKey, isCorrect) => {
+            cardAttempt[qKey] = Boolean(isCorrect);
+            const answeredKeys = Object.keys(cardAttempt).filter(k => cardAttempt[k] !== null);
+            const score = answeredKeys.reduce((acc, k) => acc + (cardAttempt[k] ? 1 : 0), 0);
+            saveCardMastery(term.term, score, 6, answeredKeys.length === 6);
+        };
+
         const allHalls = ["Solar", "Wind", "Grid Storage", "Hydrogen", "Policy & Economics", "Geothermal", "Hydro & Marine", "Nuclear & Fusion", "Grid Physics"];
         const wrongHalls = allHalls.filter(h => h !== term.category).sort(() => Math.random() - 0.5).slice(0, 3);
         const mcqChoices = [
@@ -949,7 +1236,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const hasFormula = Boolean(term.technicalFormula);
         const targetLabelHtml = term.sim ? formatMathText(term.sim.targetLabel) : "";
 
-        // Interactive live simulator with "Solve for" dropdown (supports solving for ANY input variable too)
         const simHtml = (term.sim && term.sim.inputs) ? `
             <div class="mt-3 p-3 rounded border" style="background:var(--vv-surface);border-color:var(--vv-bronze)!important;">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
@@ -977,7 +1263,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="mt-2 small"><span data-tr>Result:</span> <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted" id="simResultUnit">${term.sim.targetUnit}</span></div>
             </div>` : "";
 
-        // Generate a non-default calculation challenge (inverse missing-variable for Professional!)
         let calcChallenge = null;
         if (term.sim && term.sim.inputs && term.sim.inputs.length) {
             const inputs = term.sim.inputs;
@@ -1018,7 +1303,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const q4NonFormulaHtml = !calcChallenge ? `
-            <div class="mt-3 pt-2 border-top">
+            <div class="mt-3 pt-2 border-top mb-3">
                 <p class="small fw-semibold mb-1" data-tr>D. Concept Check (${isPro ? "Engineering Scope" : "Quick Check"}): True or False — ${term.term} is primarily classified under ${term.category} rather than ${wrongHalls[0]}.</p>
                 <div class="d-flex flex-wrap gap-2">
                     <button type="button" class="vv-nav-btn" id="tfTrueBtn" data-tr>True</button>
@@ -1159,7 +1444,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted" data-tr>Explore via Search.</span>'}</div>
             </div>`;
 
-        // Section IV: Field Scenario switcher handler
         panel.querySelectorAll(".vv-scen-btn").forEach(btn => {
             btn.addEventListener("click", () => {
                 panel.querySelectorAll(".vv-scen-btn").forEach(b => b.classList.remove("active"));
@@ -1169,7 +1453,6 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Section V: Persistent per-card scratchpad auto-save
         const pad = panel.querySelector("#cardScratchpad");
         const padStatus = panel.querySelector("#scratchpadStatus");
         pad?.addEventListener("input", () => {
@@ -1177,10 +1460,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (padStatus) padStatus.textContent = "Saved locally.";
         });
 
-        // Q1: 4-option Hall MCQ handler
         panel.querySelectorAll(".vv-mcq-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
+                recordQuestionAttempt("a", isOk);
                 if (isOk) {
                     const msg = await tr(`✓ Correct — ${term.category}.`);
                     panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
@@ -1191,10 +1474,10 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Q2: Conceptual Impact 4-option MCQ handler
         panel.querySelectorAll(".vv-concept-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
+                recordQuestionAttempt("b", isOk);
                 if (isOk) {
                     const msg = await tr("✓ Spot on! That captures its core role.");
                     panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
@@ -1205,7 +1488,6 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Q3: Cross-Language Short Answer Evaluation (accepts English OR any other supported language!)
         on("checkShortBtn", "click", async () => {
             const rawVal = (panel.querySelector("#shortAns")?.value || "").trim();
             if (!rawVal) {
@@ -1217,27 +1499,30 @@ document.addEventListener("DOMContentLoaded", () => {
             const combined = `${rawLower} ${normalizedEn}`;
             const termHits = (term.term || "").toLowerCase().split(/\W+/).filter(w => w.length >= 4);
             const matchedTerm = termHits.some(w => combined.includes(w));
-            if (matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon|panel|turbine|cell|storage|renewable|output|reliability|safe|electricity|watt|volt)/.test(combined)) {
+            const isOk = matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon|panel|turbine|cell|storage|renewable|output|reliability|safe|electricity|watt|volt)/.test(combined);
+            recordQuestionAttempt("c", isOk);
+            if (isOk) {
                 panel.querySelector("#shortFeedback").innerHTML = `<span class="text-success">${await tr("✓ Solid connection!")}</span>`;
             } else {
                 panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
             }
         });
 
-        // Non-formula Q4 True/False handler
         on("tfTrueBtn", "click", async () => {
+            recordQuestionAttempt("d", true);
             const msg = await tr(`✓ Correct — ${term.term} belongs to ${term.category}.`);
             panel.querySelector("#tfFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
         });
         on("tfFalseBtn", "click", async () => {
+            recordQuestionAttempt("d", false);
             const msg = await tr(`Not quite — ${term.term} is classified under ${term.category}.`);
             panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
         });
 
-        // Q5: Odd-One-Out handler
         panel.querySelectorAll(".vv-odd-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
+                recordQuestionAttempt("e", isOk);
                 if (isOk) {
                     const msg = await tr(`✓ Correct! "${oddOneQ.outlier}" belongs outside this ${term.category} group.`);
                     panel.querySelector("#oddFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
@@ -1248,13 +1533,14 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Q6: Quick Pairing Match handler
         on("checkMatchBtn", "click", async () => {
             const h = panel.querySelector("#matchHallSel")?.value;
             const ti = panel.querySelector("#matchTierSel")?.value;
             const okHall = h === term.category;
             const okTier = ti === getTier(term);
-            if (okHall && okTier) {
+            const isOk = okHall && okTier;
+            recordQuestionAttempt("f", isOk);
+            if (isOk) {
                 panel.querySelector("#matchFeedback").innerHTML = `<span class="text-success">${await tr("✓ Perfect pair! Both Hall and Tier match.")}</span>`;
             } else {
                 panel.querySelector("#matchFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — expected ${term.category} · ${getTierLabel(getTier(term))}.`)}</span>`;
@@ -1262,6 +1548,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         on("retryCardQuiz", "click", () => {
+            Object.keys(cardAttempt).forEach(k => cardAttempt[k] = null);
             panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
             const s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
             const mh = panel.querySelector("#matchHallSel"), mt = panel.querySelector("#matchTierSel");
@@ -1271,7 +1558,6 @@ document.addEventListener("DOMContentLoaded", () => {
             renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
         }
 
-        // Interactive live Formula Simulator + "Solve for" missing variable mode
         if (term.sim) {
             const solveSelect = panel.querySelector("#simSolveFor");
             const targetWrap = panel.querySelector("#simTargetInputWrap");
@@ -1321,7 +1607,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     const userVal = parseFloat(panel.querySelector("#calcAns")?.value);
                     const expected = calcChallenge.expected;
                     const tol = Math.max(0.5, Math.abs(expected) * 0.04);
-                    if (Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol) {
+                    const isOk = Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol;
+                    recordQuestionAttempt("d", isOk);
+                    if (isOk) {
                         const msg = await tr(`✓ Exact! ${calcChallenge.label} ≈ ${expected.toFixed(2)} ${calcChallenge.unit}.`);
                         panel.querySelector("#calcFeedback").innerHTML = `<span class="text-success">${formatMathText(msg)}</span>`;
                     } else {
@@ -1332,7 +1620,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // Interactive Conceptual Diagram handler
         panel.querySelectorAll(".vv-diag-node").forEach(btn => {
             btn.addEventListener("click", () => {
                 const out = panel.querySelector("#diagNoteOut");
@@ -1350,7 +1637,7 @@ document.addEventListener("DOMContentLoaded", () => {
         u.rate = 0.94; window.speechSynthesis.speak(u);
     });
 
-    // --- Flashcards (Active Profile History + Full DB Cache + KaTeX + Live Translation) ---
+    // --- Flashcards ---
     let fcDeck = [], fcIdx = 0;
     const renderFc = async () => {
         const card = document.getElementById("fcCard"),
@@ -1413,7 +1700,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("fcNextBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFc(); } });
     on("fcShuffleBtn", "click", () => { fcDeck.sort(() => Math.random() - 0.5); fcIdx = 0; renderFc(); });
 
-    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer + KaTeX + Full Live Translation) ---
+    // --- Challenge Builder ---
     function buildQuestionBankForTerm(term) {
         const isPro = currentLevel === "Professional";
         const def = formatMathText(isPro ? term.professionalDefinition : term.highSchoolDefinition);
@@ -1573,7 +1860,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("launchQuizBtn", "click", openQuizSetup);
     on("vv-open-quiz", "click", openQuizSetup);
 
-    // --- Localized Exports (JSON / CSV / Styled Excel .xlsx / PDF) ---
+    // --- Localized Exports ---
     async function getTranslatedExportData() {
         const h = getHistory(), q = getQuizHistory();
         const terms = await Promise.all(h.map(async (x) => {
