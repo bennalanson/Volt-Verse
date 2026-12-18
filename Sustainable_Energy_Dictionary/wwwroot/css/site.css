@@ -841,7 +841,9 @@ body.theme-archive .vv-manuscript-frame {
     z-index: 1;
 }
 
-/* Interactive hover reaction for all card watermark symbols */
+/* =========================================================
+   3. Hover + Mobile Tap Reaction for All Card Symbols
+   ========================================================= */
 .vv-card .vv-watermark {
     transition:
         transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
@@ -850,21 +852,25 @@ body.theme-archive .vv-manuscript-frame {
     transform-origin: center center;
 }
 
-.vv-card:hover .vv-watermark {
+.vv-card:hover .vv-watermark,
+.vv-card:active .vv-watermark,
+.vv-card:focus-visible .vv-watermark {
     transform: translate(-6px, -6px) scale(1.18) rotate(-10deg);
     opacity: 0.24;
     color: var(--vv-bronze, #9C7A4C);
 }
 
-/* Matching hover reaction for the Daily Challenge ⚔ watermark */
-.challenge-card::after {
-    transition:
-        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-        color 0.42s ease;
-    transform-origin: center center;
-}
-
-.challenge-card:hover::after {
+.challenge-card:hover::after,
+.challenge-card:active::after,
+.challenge-card:focus-visible::after {
     transform: translate(-6px, -6px) scale(1.14) rotate(-20deg);
     color: rgba(212, 200, 165, 0.26);
+}
+
+/* Faster press feedback on touchscreens so it reacts before opening */
+@media (hover: none) {
+    .vv-card:active .vv-watermark,
+    .challenge-card:active::after {
+        transition-duration: 0.14s;
+    }
 }
