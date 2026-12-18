@@ -771,3 +771,23 @@ body.theme-archive .vv-manuscript-frame {
     text-align: left;
     justify-content: center;
 } 
+
+/* Push Mastery Challenge timer & X button to the far top-right */
+#quizModal .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 12px;
+}
+#quizModal .modal-header .modal-title {
+    margin-right: auto;
+}
+#quizModal #quizTimer {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+#quizModal #quizCloseGuardBtn {
+    margin-left: 0 !important;
+    flex-shrink: 0;
+}
