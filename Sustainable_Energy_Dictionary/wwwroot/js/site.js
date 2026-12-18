@@ -24,10 +24,34 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const formatMathText = (str) => (str || "")
-        .replace(/([A-Za-zηρΔβΩΦΣλ])_\{([^}]+)\}/g, "$1<sub>$2</sub>")
-        .replace(/([A-Za-zηρΔβΩΦΣλ])_([A-Za-z0-9]+)/g, "$1<sub>$2</sub>")
-        .replace(/([A-Za-z0-9\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
-        .replace(/([A-Za-z0-9\)])\^([0-9+\-]+)/g, "$1<sup>$2</sup>");
+        .replace(/([A-Za-zηρΔβΩΦΣλμωαθγσετφπ\)])_\{([^}]+)\}/g, "$1<sub>$2</sub>")
+        .replace(/([A-Za-zηρΔβΩΦΣλμωαθγσετφπ\)])_([A-Za-z0-9]+)/g, "$1<sub>$2</sub>")
+        .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
+        .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^([A-Za-z0-9+\-]+)/g, "$1<sup>$2</sup>");
+
+    // Numerical inverse solver (secant method) so ANY formula can solve for a missing input variable
+    function solveForInput(sim, knownVals, solveId, targetGoal) {
+        const baseInp = sim.inputs.find(i => i.id === solveId);
+        const def = baseInp && Number.isFinite(baseInp.def) && baseInp.def !== 0 ? Math.abs(baseInp.def) : 10;
+        const evalDiff = (x) => {
+            const v = { ...knownVals, [solveId]: x };
+            const y = sim.compute(v);
+            return Number.isFinite(y) ? (y - targetGoal) : NaN;
+        };
+        let x0 = def * 0.2, x1 = def * 1.4;
+        let f0 = evalDiff(x0), f1 = evalDiff(x1);
+        for (let iter = 0; iter < 45; iter++) {
+            if (!Number.isFinite(f0) || !Number.isFinite(f1)) break;
+            if (Math.abs(f1) < 1e-6) return x1;
+            const denom = f1 - f0;
+            if (Math.abs(denom) < 1e-12) break;
+            const x2 = x1 - f1 * (x1 - x0) / denom;
+            if (!Number.isFinite(x2) || Math.abs(x2) > def * 1e6) break;
+            x0 = x1; f0 = f1;
+            x1 = x2; f1 = evalDiff(x1);
+        }
+        return Number.isFinite(f1) && Math.abs(f1) < Math.max(1e-2, Math.abs(targetGoal) * 0.05) ? x1 : NaN;
+    }
 
     // --- Multi-Profile History Store (Switchable Histories + Algorithm) ---
     function loadProfiles() {
@@ -778,22 +802,75 @@ document.addEventListener("DOMContentLoaded", () => {
         const q3Text = isPro ? `Name a technical constraint or real-world deployment metric relevant to ${term.term}.` : `Where is ${term.term} used in the real world today?`;
 
         const hasFormula = Boolean(term.technicalFormula);
+        const targetLabelHtml = term.sim ? formatMathText(term.sim.targetLabel) : "";
+
+        // Interactive live simulator with "Solve for" dropdown (supports solving for ANY input variable too)
         const simHtml = (term.sim && term.sim.inputs) ? `
             <div class="mt-3 p-3 rounded border" style="background:var(--vv-surface);border-color:var(--vv-bronze)!important;">
-                <div class="small fw-bold mb-2" data-tr>⚗ Interactive Formula Simulator (Plug in values)</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="small fw-bold" data-tr>⚗ Interactive Formula Simulator (Live)</div>
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="small text-muted mb-0" for="simSolveFor" data-tr>Solve for:</label>
+                        <select id="simSolveFor" class="form-select form-select-sm" style="width:auto;">
+                            <option value="__target__">${targetLabelHtml} (${term.sim.targetUnit})</option>
+                            ${term.sim.inputs.map(inp => `<option value="${inp.id}">${formatMathText(inp.label)} (${inp.unit})</option>`).join("")}
+                        </select>
+                    </div>
+                </div>
                 <div class="row g-2 align-items-end">
                     ${term.sim.inputs.map(inp => `
-                        <div class="col-6 col-md-3">
-                            <label class="small text-muted d-block mb-1" data-tr>${inp.label} (${inp.unit})</label>
+                        <div class="col-6 col-md-4 vv-sim-field" data-field-id="${inp.id}">
+                            <label class="small text-muted d-block mb-1" data-tr>${formatMathText(inp.label)} (${inp.unit})</label>
                             <input type="number" step="any" class="form-control form-control-sm vv-sim-in" data-sim-id="${inp.id}" value="${inp.def}">
                         </div>
                     `).join("")}
-                    <div class="col-12 col-md-3">
-                        <button type="button" class="vv-nav-btn w-100 py-1" id="runSimBtn" data-tr>Calculate ${term.sim.targetLabel}</button>
+                    <div class="col-6 col-md-4 vv-sim-target-wrap d-none" id="simTargetInputWrap">
+                        <label class="small text-muted d-block mb-1"><span data-tr>Known</span> ${targetLabelHtml} (${term.sim.targetUnit})</label>
+                        <input type="number" step="any" class="form-control form-control-sm" id="simTargetInput" value="">
                     </div>
                 </div>
-                <div class="mt-2 small"><span data-tr>Result:</span> <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted">${term.sim.targetUnit}</span></div>
+                <div class="mt-2 small"><span data-tr>Result:</span> <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted" id="simResultUnit">${term.sim.targetUnit}</span></div>
             </div>` : "";
+
+        // Generate a non-default calculation challenge (inverse missing-variable for Professional!)
+        let calcChallenge = null;
+        if (term.sim && term.sim.inputs && term.sim.inputs.length) {
+            const inputs = term.sim.inputs;
+            const scaleFactors = [0.75, 1.25, 1.5, 0.8, 1.2];
+            const customVals = {};
+            inputs.forEach((inp, idx) => {
+                const factor = scaleFactors[(term.term.length + idx) % scaleFactors.length];
+                const raw = (inp.def || 10) * factor;
+                customVals[inp.id] = Number(raw.toFixed(2));
+            });
+            const computedTarget = term.sim.compute(customVals);
+            if (isPro && Number.isFinite(computedTarget)) {
+                const missingIdx = term.term.length % inputs.length;
+                const missingInp = inputs[missingIdx];
+                const givenDesc = inputs
+                    .filter((_, idx) => idx !== missingIdx)
+                    .map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`)
+                    .join(", ");
+                calcChallenge = {
+                    mode: "inverse",
+                    expected: customVals[missingInp.id],
+                    unit: missingInp.unit,
+                    label: formatMathText(missingInp.label),
+                    promptHtml: `D. Calculation Check (Missing Variable): Given ${targetLabelHtml} = ${computedTarget.toFixed(2)} ${term.sim.targetUnit}${givenDesc ? ` and ${givenDesc}` : ""}, solve for ${formatMathText(missingInp.label)} (${missingInp.unit}).`
+                };
+            } else {
+                const givenDesc = inputs
+                    .map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`)
+                    .join(", ");
+                calcChallenge = {
+                    mode: "forward",
+                    expected: computedTarget,
+                    unit: term.sim.targetUnit,
+                    label: targetLabelHtml,
+                    promptHtml: `D. Calculation Check: Plug in ${givenDesc}. What is ${targetLabelHtml} (${term.sim.targetUnit})?`
+                };
+            }
+        }
 
         const sec2Html = hasFormula ? `
             <div id="sec-formula" class="vv-section-block">
@@ -861,11 +938,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
                     <div class="small mt-1 quiz-res" id="shortFeedback"></div>
                 </div>
-                ${term.sim ? `
+                ${calcChallenge ? `
                 <div class="mt-3 pt-2 border-top">
-                    <p class="small fw-semibold mb-1" data-tr>D. Calculation Check: Using the simulator defaults above, what is ${term.sim.targetLabel} (${term.sim.targetUnit})?</p>
+                    <p class="small fw-semibold mb-1" data-tr>${calcChallenge.promptHtml}</p>
                     <div class="d-flex gap-2">
-                        <input type="number" step="any" class="form-control form-control-sm" id="calcAns" data-tr-placeholder placeholder="Enter value in ${term.sim.targetUnit}">
+                        <input type="number" step="any" class="form-control form-control-sm" id="calcAns" data-tr-placeholder placeholder="Enter value in ${calcChallenge.unit}">
                         <button type="button" class="vv-nav-btn" id="checkCalcBtn" data-tr>Check</button>
                     </div>
                     <div class="small mt-1 quiz-res" id="calcFeedback"></div>
@@ -908,33 +985,66 @@ document.addEventListener("DOMContentLoaded", () => {
             renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
         }
 
-        // Interactive Formula Simulator handler
+        // Interactive live Formula Simulator + "Solve for" missing variable mode
         if (term.sim) {
-            const calc = () => {
+            const solveSelect = panel.querySelector("#simSolveFor");
+            const targetWrap = panel.querySelector("#simTargetInputWrap");
+            const targetInp = panel.querySelector("#simTargetInput");
+            const resOut = panel.querySelector("#simResultOut");
+            const resUnit = panel.querySelector("#simResultUnit");
+
+            const getKnownInputVals = () => {
                 const vals = {};
                 panel.querySelectorAll(".vv-sim-in").forEach(el => vals[el.dataset.simId] = parseFloat(el.value) || 0);
-                const res = term.sim.compute(vals);
-                const out = panel.querySelector("#simResultOut");
-                if (out) out.textContent = Number.isFinite(res) ? res.toFixed(2) : "—";
+                return vals;
             };
-            on("runSimBtn", "click", calc);
-            panel.querySelectorAll(".vv-sim-in").forEach(el => el.addEventListener("input", calc));
-            calc();
 
-            on("checkCalcBtn", "click", async () => {
-                const defaults = {};
-                term.sim.inputs.forEach(inp => defaults[inp.id] = inp.def);
-                const expected = term.sim.compute(defaults);
-                const userVal = parseFloat(panel.querySelector("#calcAns")?.value);
-                const tol = Math.max(0.5, Math.abs(expected) * 0.03);
-                if (Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol) {
-                    const msg = await tr(`✓ Exact! ${term.sim.targetLabel} ≈ ${expected.toFixed(2)} ${term.sim.targetUnit}.`);
-                    panel.querySelector("#calcFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+            // Seed the known target input with the default computed value
+            if (targetInp) {
+                const initVal = term.sim.compute(getKnownInputVals());
+                if (Number.isFinite(initVal)) targetInp.value = initVal.toFixed(2);
+            }
+
+            const updateSimUI = () => {
+                const mode = solveSelect ? solveSelect.value : "__target__";
+                panel.querySelectorAll(".vv-sim-field").forEach(wrap => {
+                    wrap.classList.toggle("d-none", wrap.dataset.fieldId === mode);
+                });
+                if (targetWrap) targetWrap.classList.toggle("d-none", mode === "__target__");
+
+                const vals = getKnownInputVals();
+                if (mode === "__target__") {
+                    const res = term.sim.compute(vals);
+                    if (resOut) resOut.textContent = Number.isFinite(res) ? res.toFixed(2) : "—";
+                    if (resUnit) resUnit.textContent = term.sim.targetUnit;
                 } else {
-                    const msg = await tr(`Not quite — try plugging the defaults into the simulator above (expected ≈ ${expected.toFixed(2)} ${term.sim.targetUnit}).`);
-                    panel.querySelector("#calcFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                    const goal = parseFloat(targetInp?.value);
+                    const solvedInp = term.sim.inputs.find(i => i.id === mode);
+                    const solved = Number.isFinite(goal) ? solveForInput(term.sim, vals, mode, goal) : NaN;
+                    if (resOut) resOut.textContent = Number.isFinite(solved) ? solved.toFixed(2) : "—";
+                    if (resUnit) resUnit.textContent = solvedInp ? solvedInp.unit : "";
                 }
-            });
+            };
+
+            solveSelect?.addEventListener("change", updateSimUI);
+            panel.querySelectorAll(".vv-sim-in").forEach(el => el.addEventListener("input", updateSimUI));
+            targetInp?.addEventListener("input", updateSimUI);
+            updateSimUI();
+
+            if (calcChallenge) {
+                on("checkCalcBtn", "click", async () => {
+                    const userVal = parseFloat(panel.querySelector("#calcAns")?.value);
+                    const expected = calcChallenge.expected;
+                    const tol = Math.max(0.5, Math.abs(expected) * 0.04);
+                    if (Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol) {
+                        const msg = await tr(`✓ Exact! ${calcChallenge.label} ≈ ${expected.toFixed(2)} ${calcChallenge.unit}.`);
+                        panel.querySelector("#calcFeedback").innerHTML = `<span class="text-success">${formatMathText(msg)}</span>`;
+                    } else {
+                        const msg = await tr(`Not quite — try using the simulator's "Solve for" dropdown above (expected ≈ ${expected.toFixed(2)} ${calcChallenge.unit}).`);
+                        panel.querySelector("#calcFeedback").innerHTML = `<span class="text-danger">${formatMathText(msg)}</span>`;
+                    }
+                });
+            }
         }
 
         // Interactive Conceptual Diagram handler
