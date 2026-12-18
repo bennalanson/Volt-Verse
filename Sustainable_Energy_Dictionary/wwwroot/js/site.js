@@ -1,8 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
     let currentLevel = "HighSchool";
     let currentTier = "all";
-    let currentLang = "en";
-    let currentTerm = null;
+    const LANG_KEY = "vv_lang_pref_v1";
+    let currentLang = localStorage.getItem(LANG_KEY) || "en";    let currentTerm = null;
     let allTerms = [];
     let quizTimerInt = null;
     let quizActive = false;
@@ -211,6 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     on("vv-lang", "change", async (e) => {
         currentLang = e.target.value;
+        localStorage.setItem(LANG_KEY, currentLang);
         await translateAllUI();
         await translateCardElements(document);
         if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
@@ -1253,6 +1254,12 @@ document.addEventListener("DOMContentLoaded", () => {
         win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Volt & Verse</title><style>@page{size:A4;margin:12mm;}body{font-family:Georgia,serif;font-size:8.8pt;line-height:1.35;color:#1C2620;}h1{font-size:14pt;margin:0;color:#1D3A2D;border-bottom:2px solid #1D3A2D;padding-bottom:4px;}h2{font-size:10pt;color:#1D3A2D;margin:10px 0 4px;border-bottom:1px solid #9C7A4C;}.folio{border:0.7pt solid #C8BFA9;border-left:2.5pt solid #853A2B;padding:5px 8px;margin-bottom:5px;background:#FAF8F3;break-inside:avoid;}.tag{font-size:7.5pt;color:#853A2B;}p{margin:2px 0;}ul{margin:3px 0;padding-left:16px;}</style></head><body><h1>Volt & Verse — ${getActiveProfile().name}</h1><h2>${s1}</h2>${foliosHtml}<h2>${s2}</h2>${quizHtml}<script>window.print();<\/script></body></html>`);
         win.document.close();
     });
+
+const langSelect = document.getElementById("vv-lang");
+    if (langSelect && currentLang !== "en") {
+        langSelect.value = currentLang;
+        translateAllUI();
+    }
 
     loadDaily();
     loadRecs();
