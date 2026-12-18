@@ -1,8 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
+    const LANG_KEY = "vv_lang_pref_v1";
     let currentLevel = "HighSchool";
     let currentTier = "all";
-    const LANG_KEY = "vv_lang_pref_v1";
-    let currentLang = localStorage.getItem(LANG_KEY) || "en";    let currentTerm = null;
+    let currentLang = localStorage.getItem(LANG_KEY) || "en";
+    let currentTerm = null;
     let allTerms = [];
     let quizTimerInt = null;
     let quizActive = false;
@@ -1255,7 +1256,7 @@ document.addEventListener("DOMContentLoaded", () => {
         win.document.close();
     });
 
-const langSelect = document.getElementById("vv-lang");
+    const langSelect = document.getElementById("vv-lang");
     if (langSelect && currentLang !== "en") {
         langSelect.value = currentLang;
         translateAllUI();
