@@ -840,3 +840,31 @@ body.theme-archive .vv-manuscript-frame {
     position: relative;
     z-index: 1;
 }
+
+/* Interactive hover reaction for all card watermark symbols */
+.vv-card .vv-watermark {
+    transition:
+        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.42s ease,
+        color 0.42s ease;
+    transform-origin: center center;
+}
+
+.vv-card:hover .vv-watermark {
+    transform: translate(-6px, -6px) scale(1.18) rotate(-10deg);
+    opacity: 0.24;
+    color: var(--vv-bronze, #9C7A4C);
+}
+
+/* Matching hover reaction for the Daily Challenge ⚔ watermark */
+.challenge-card::after {
+    transition:
+        transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.42s ease;
+    transform-origin: center center;
+}
+
+.challenge-card:hover::after {
+    transform: translate(-6px, -6px) scale(1.14) rotate(-20deg);
+    color: rgba(212, 200, 165, 0.26);
+}
