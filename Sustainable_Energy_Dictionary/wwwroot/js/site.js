@@ -948,7 +948,7 @@ document.addEventListener("DOMContentLoaded", () => {
         u.rate = 0.94; window.speechSynthesis.speak(u);
     });
 
-    // --- Flashcards (from Active Profile History + Live Translation) ---
+    // --- Flashcards (from Active Profile History + Full DB Cache + Live Translation) ---
     let fcDeck = [], fcIdx = 0;
     const renderFc = async () => {
         const card = document.getElementById("fcCard"),
@@ -1006,7 +1006,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("fcNextBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFc(); } });
     on("fcShuffleBtn", "click", () => { fcDeck.sort(() => Math.random() - 0.5); fcIdx = 0; renderFc(); });
 
-    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer) ---
+    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer + Full Live Translation) ---
     function buildQuestionBankForTerm(term) {
         const isPro = currentLevel === "Professional";
         const def = formatMathText(isPro ? term.professionalDefinition : term.highSchoolDefinition);
@@ -1022,24 +1022,45 @@ document.addEventListener("DOMContentLoaded", () => {
         ];
     }
 
-    function openQuizSetup() {
+    async function openQuizSetup() {
         clearInterval(quizTimerInt); quizActive = false; quizSubmitted = false;
-        const timerEl = document.getElementById("quizTimer"), backBtn = document.getElementById("quizBackToSetupBtn"), primaryBtn = document.getElementById("quizPrimaryBtn"), bodyEl = document.getElementById("quizBody");
+        const timerEl = document.getElementById("quizTimer"),
+              backBtn = document.getElementById("quizBackToSetupBtn"),
+              primaryBtn = document.getElementById("quizPrimaryBtn"),
+              bodyEl = document.getElementById("quizBody"),
+              statusNote = document.getElementById("quizStatusNote");
         if (!primaryBtn || !bodyEl) return;
+
         timerEl?.classList.add("d-none"); backBtn?.classList.add("d-none");
-        primaryBtn.textContent = "Start Challenge"; primaryBtn.disabled = false;
+        primaryBtn.textContent = await tr("Start Challenge");
+        primaryBtn.disabled = false;
+        if (backBtn) backBtn.textContent = `← ${await tr("New Setup")}`;
+        if (statusNote) statusNote.textContent = await tr("Select read topics to begin.");
+
         const history = getHistory();
+        const tProfileName = await tr(getActiveProfile().name);
         if (!history.length) {
-            bodyEl.innerHTML = `<div class="text-center py-4"><p class="fw-bold mb-1">Your active profile (${getActiveProfile().name}) has no reading trail yet.</p><p class="small text-muted mb-0">Open at least one folio first—Challenges only test topics you have read in this profile.</p></div>`;
+            const emptyTitle = await tr(`Your active profile (${getActiveProfile().name}) has no reading trail yet.`);
+            const emptySub = await tr("Open at least one folio first—Challenges only test topics you have read in this profile.");
+            bodyEl.innerHTML = `<div class="text-center py-4"><p class="fw-bold mb-1">${emptyTitle}</p><p class="small text-muted mb-0">${emptySub}</p></div>`;
             primaryBtn.disabled = true; quizModal.show(); return;
         }
+
+        const [lbl1, lbl2, lblMax, lbl3, tHistoryRows] = await Promise.all([
+            tr("Select Read Topics"),
+            tr("Questions"),
+            tr("max"),
+            tr("Timer (seconds, auto-scales)"),
+            Promise.all(history.map(async h => ({ ...h, tQuery: await tr(h.query), tCat: await tr(h.category) })))
+        ]);
+
         bodyEl.innerHTML = `
-            <div class="mb-3"><label class="fw-bold mb-1 d-block">1. Select Read Topics (${getActiveProfile().name}):</label>
-                <div style="max-height:200px;overflow-y:auto;">${history.map((h, i) => `<label class="d-flex align-items-center gap-2 p-2 rounded border mb-1" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;cursor:pointer;"><input type="checkbox" class="form-check-input mt-0 quiz-topic-cb" value="${h.query}" ${i < 5 ? "checked" : ""}><span><strong>${formatMathText(h.query)}</strong> <span class="small text-muted">(${h.category})</span></span></label>`).join("")}</div>
+            <div class="mb-3"><label class="fw-bold mb-1 d-block">1. ${lbl1} (${tProfileName}):</label>
+                <div style="max-height:200px;overflow-y:auto;">${tHistoryRows.map((h, i) => `<label class="d-flex align-items-center gap-2 p-2 rounded border mb-1" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;cursor:pointer;"><input type="checkbox" class="form-check-input mt-0 quiz-topic-cb" value="${h.query}" ${i < 5 ? "checked" : ""}><span><strong>${formatMathText(h.tQuery)}</strong> <span class="small text-muted">(${h.tCat})</span></span></label>`).join("")}</div>
             </div>
             <div class="row g-3">
-                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizCountInput">2. Questions (max <span id="quizMaxQ">5</span>):</label><input type="number" id="quizCountInput" class="form-control" min="1" max="5" value="3"></div>
-                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizMinutesInput">3. Timer (seconds, auto-scales):</label><input type="number" id="quizMinutesInput" class="form-control" min="30" max="900" step="15" value="90"></div>
+                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizCountInput">2. ${lbl2} (${lblMax} <span id="quizMaxQ">5</span>):</label><input type="number" id="quizCountInput" class="form-control" min="1" max="5" value="3"></div>
+                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizMinutesInput">3. ${lbl3}:</label><input type="number" id="quizMinutesInput" class="form-control" min="30" max="900" step="15" value="90"></div>
             </div>`;
         const countInp = document.getElementById("quizCountInput"), timerInp = document.getElementById("quizMinutesInput");
         const updateMax = () => {
@@ -1055,10 +1076,14 @@ document.addEventListener("DOMContentLoaded", () => {
         updateMax(); primaryBtn.onclick = startConfiguredQuiz; quizModal.show();
     }
 
-    function startConfiguredQuiz() {
+    async function startConfiguredQuiz() {
         const selectedNames = Array.from(document.querySelectorAll(".quiz-topic-cb:checked")).map(cb => cb.value);
         const count = Math.max(1, +(document.getElementById("quizCountInput")?.value) || 3);
         let secs = Math.max(30, +(document.getElementById("quizMinutesInput")?.value) || 90);
+        try {
+            const fullPool = await VVEngine.search("");
+            fullPool.forEach(t => { if (t && t.term) savedTermCache.set(t.term, t); });
+        } catch { }
         let bank = [];
         selectedNames.forEach(name => {
             const term = savedTermCache.get(name) || allTerms.find(t => t.term === name) || { term: name, category: "Solar", highSchoolDefinition: name, professionalDefinition: name };
@@ -1066,13 +1091,32 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         quizCurrentQuestions = bank.sort(() => Math.random() - 0.5).slice(0, count);
         quizActive = true; quizSubmitted = false;
+
         const timerEl = document.getElementById("quizTimer"); timerEl?.classList.remove("d-none");
-        document.getElementById("quizBackToSetupBtn")?.classList.remove("d-none");
+        const backBtn = document.getElementById("quizBackToSetupBtn"); backBtn?.classList.remove("d-none");
         const primaryBtn = document.getElementById("quizPrimaryBtn");
-        if (primaryBtn) { primaryBtn.textContent = "Submit & Review Answers"; primaryBtn.onclick = submitConfiguredQuiz; }
+        const [tSubmit, tBack, tSelectAns, tStatus, translatedQs] = await Promise.all([
+            tr("Submit & Review Answers"),
+            tr("New Setup"),
+            tr("Select answer..."),
+            tr("Answer all questions before the timer runs out."),
+            Promise.all(quizCurrentQuestions.map(async q => ({
+                ...q,
+                tType: await tr(q.type),
+                tTopic: await tr(q.topic),
+                tPrompt: await tr(q.prompt),
+                tChoices: await Promise.all(q.choices.map(c => tr(c)))
+            })))
+        ]);
+
+        if (primaryBtn) { primaryBtn.textContent = tSubmit; primaryBtn.onclick = submitConfiguredQuiz; }
+        if (backBtn) backBtn.textContent = `← ${tBack}`;
+        const statusNote = document.getElementById("quizStatusNote");
+        if (statusNote) statusNote.textContent = tStatus;
+
         const bodyEl = document.getElementById("quizBody");
         if (bodyEl) {
-            bodyEl.innerHTML = quizCurrentQuestions.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.type} · ${formatMathText(q.topic)}</div><p class="fw-bold mb-2">${i + 1}. ${q.prompt}</p><select class="form-select w-100 quiz-ans" data-idx="${i}"><option value="">Select answer...</option>${q.choices.map(c => `<option value="${c}">${formatMathText(c)}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
+            bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${formatMathText(q.tTopic)}</div><p class="fw-bold mb-2">${i + 1}. ${q.tPrompt}</p><select class="form-select w-100 quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
         }
         clearInterval(quizTimerInt);
         quizTimerInt = setInterval(() => {
@@ -1082,23 +1126,40 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 1000);
     }
 
-    function submitConfiguredQuiz() {
+    async function submitConfiguredQuiz() {
         clearInterval(quizTimerInt); quizActive = false; quizSubmitted = true;
         let score = 0; lastQuizLog = [];
-        document.querySelectorAll(".quiz-ans").forEach(sel => {
+        const [tCorrect, tIncorrect, tKey, tScoreWord, tSaved] = await Promise.all([
+            tr("Correct"),
+            tr("Incorrect"),
+            tr("Key"),
+            tr("Score"),
+            tr(`Saved to ${getActiveProfile().name}.`)
+        ]);
+        const sels = Array.from(document.querySelectorAll(".quiz-ans"));
+        await Promise.all(sels.map(async sel => {
             const q = quizCurrentQuestions[+sel.dataset.idx];
             const ok = sel.value === q.answer; if (ok) score++; sel.disabled = true;
             lastQuizLog.push({ topic: q.topic, prompt: q.prompt, chosen: sel.value || "Blank", answer: q.answer, correct: ok });
-            sel.nextElementSibling.innerHTML = ok ? `<span class="text-success fw-bold">✓ Correct — ${formatMathText(q.answer)}</span>` : `<span class="text-danger fw-bold">✗ Incorrect · Key: ${formatMathText(q.answer)}</span>`;
-        });
+            const tAns = await tr(q.answer);
+            sel.nextElementSibling.innerHTML = ok
+                ? `<span class="text-success fw-bold">✓ ${tCorrect} — ${formatMathText(tAns)}</span>`
+                : `<span class="text-danger fw-bold">✗ ${tIncorrect} · ${tKey}: ${formatMathText(tAns)}</span>`;
+        }));
         saveQuizHistory({ id: Date.now(), date: new Date().toISOString(), score, total: quizCurrentQuestions.length, items: lastQuizLog });
-        const timerEl = document.getElementById("quizTimer"); if (timerEl) timerEl.textContent = `Score: ${score}/${quizCurrentQuestions.length}`;
+        const timerEl = document.getElementById("quizTimer"); if (timerEl) timerEl.textContent = `${tScoreWord}: ${score}/${quizCurrentQuestions.length}`;
         const primaryBtn = document.getElementById("quizPrimaryBtn"); if (primaryBtn) primaryBtn.disabled = true;
-        const note = document.getElementById("quizStatusNote"); if (note) note.textContent = `Saved to ${getActiveProfile().name}.`;
+        const note = document.getElementById("quizStatusNote"); if (note) note.textContent = tSaved;
     }
 
-    on("quizCloseGuardBtn", "click", () => { if (quizActive && !quizSubmitted && !confirm("Leave this timed challenge? Current progress will NOT be saved.")) return; clearInterval(quizTimerInt); quizActive = false; quizModal.hide(); });
-    on("quizBackToSetupBtn", "click", () => { if (quizActive && !quizSubmitted && !confirm("Return to setup? Current progress will NOT be saved.")) return; openQuizSetup(); });
+    on("quizCloseGuardBtn", "click", async () => {
+        if (quizActive && !quizSubmitted && !confirm(await tr("Leave this timed challenge? Current progress will NOT be saved."))) return;
+        clearInterval(quizTimerInt); quizActive = false; quizModal.hide();
+    });
+    on("quizBackToSetupBtn", "click", async () => {
+        if (quizActive && !quizSubmitted && !confirm(await tr("Return to setup? Current progress will NOT be saved."))) return;
+        openQuizSetup();
+    });
     on("launchQuizBtn", "click", openQuizSetup);
     on("vv-open-quiz", "click", openQuizSetup);
 
