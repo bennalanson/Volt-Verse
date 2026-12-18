@@ -756,6 +756,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 })
             ]);
         }
+
+        if (typeof renderMathInElement === "function") {
+            const p = document.getElementById("modalDefinitionPanel");
+            if (p) renderMathInElement(p, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+        }
     }
 
     function renderModalBody(term) {
@@ -791,7 +796,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const sec2Html = hasFormula ? `
             <div id="sec-formula" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>II. Quantitative Relation & When to Use It</h5>
-                <div class="fs-4 text-center my-2">$$${term.technicalFormula}$$</div>
+                <div class="vv-math-scroll fs-4 my-2">$$${term.technicalFormula}$$</div>
                 <p class="small mb-2" data-tr>${formatMathText(term.formulaPurpose || "")}</p>
                 <div class="vv-formula-legend">${symbols}</div>
                 ${simHtml}
@@ -948,7 +953,7 @@ document.addEventListener("DOMContentLoaded", () => {
         u.rate = 0.94; window.speechSynthesis.speak(u);
     });
 
-    // --- Flashcards (from Active Profile History + Full DB Cache + Live Translation) ---
+    // --- Flashcards (Active Profile History + Full DB Cache + KaTeX + Live Translation) ---
     let fcDeck = [], fcIdx = 0;
     const renderFc = async () => {
         const card = document.getElementById("fcCard"),
@@ -989,7 +994,12 @@ document.addEventListener("DOMContentLoaded", () => {
         ]);
         if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${tProfileName})`;
         if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
-        if (back) back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>${tFormLbl}:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
+        if (back) {
+            back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<div class="small mb-0 w-100"><strong>${tFormLbl}:</strong> <div class="vv-math-scroll mt-1">$$${t.technicalFormula}$$</div></div>` : ""}`;
+            if (typeof renderMathInElement === "function") {
+                renderMathInElement(back, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+            }
+        }
     };
     on("vv-open-flashcards", "click", async () => {
         try {
@@ -1006,7 +1016,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("fcNextBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx + 1) % fcDeck.length; renderFc(); } });
     on("fcShuffleBtn", "click", () => { fcDeck.sort(() => Math.random() - 0.5); fcIdx = 0; renderFc(); });
 
-    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer + Full Live Translation) ---
+    // --- Challenge Builder (Active Profile Only + Auto-Scaling Timer + KaTeX + Full Live Translation) ---
     function buildQuestionBankForTerm(term) {
         const isPro = currentLevel === "Professional";
         const def = formatMathText(isPro ? term.professionalDefinition : term.highSchoolDefinition);
@@ -1117,6 +1127,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const bodyEl = document.getElementById("quizBody");
         if (bodyEl) {
             bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${formatMathText(q.tTopic)}</div><p class="fw-bold mb-2">${i + 1}. ${q.tPrompt}</p><select class="form-select w-100 quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
+            if (typeof renderMathInElement === "function") {
+                renderMathInElement(bodyEl, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+            }
         }
         clearInterval(quizTimerInt);
         quizTimerInt = setInterval(() => {
