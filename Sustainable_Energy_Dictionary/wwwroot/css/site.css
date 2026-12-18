@@ -792,7 +792,9 @@ body.theme-archive .vv-manuscript-frame {
     flex-shrink: 0;
 }
 
-/* Responsive & scrollable formulas, diagrams, and flashcards on all devices */
+/* =========================================================
+   1. Responsive & Scrollable Formulas, Diagrams & Flashcards
+   ========================================================= */
 .katex-display {
     overflow-x: auto;
     overflow-y: hidden;
@@ -816,7 +818,9 @@ body.theme-archive .vv-manuscript-frame {
     -webkit-overflow-scrolling: touch;
 }
 
-/* Guaranteed ⚔ watermark on the Daily Challenge card (matches reference) */
+/* =========================================================
+   2. Daily Challenge ⚔ Watermark (Smooth Enter & Exit)
+   ========================================================= */
 .challenge-card {
     position: relative !important;
     overflow: hidden !important;
@@ -832,24 +836,40 @@ body.theme-archive .vv-manuscript-frame {
     font-size: 7.5rem;
     line-height: 1;
     color: rgba(212, 200, 165, 0.14);
-    transform: rotate(-12deg);
+    transform: translate(0, 0) scale(1) rotate(-12deg);
+    transform-origin: center center;
     pointer-events: none;
     z-index: 0;
+    will-change: transform, color;
+    transition:
+        transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.75s ease;
 }
 .challenge-card > * {
     position: relative;
     z-index: 1;
 }
 
+/* Enter animation (laptop hover + mobile tap + keyboard focus) */
+.challenge-card:hover::after,
+.challenge-card:active::after,
+.challenge-card:focus-within::after,
+.challenge-card:focus-visible::after {
+    transform: translate(-6px, -6px) scale(1.16) rotate(-22deg);
+    color: rgba(212, 200, 165, 0.28);
+}
+
 /* =========================================================
-   3. Slower Hover + Mobile Tap Reaction for All Card Symbols
+   3. Regular Card Symbols (Smooth Enter & Exit)
    ========================================================= */
 .vv-card .vv-watermark {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+    transform-origin: center center;
+    will-change: transform, opacity, color;
     transition:
         transform 0.75s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.75s ease,
         color 0.75s ease;
-    transform-origin: center center;
 }
 
 .vv-card:hover .vv-watermark,
@@ -858,20 +878,4 @@ body.theme-archive .vv-manuscript-frame {
     transform: translate(-6px, -6px) scale(1.18) rotate(-10deg);
     opacity: 0.24;
     color: var(--vv-bronze, #9C7A4C);
-}
-
-.challenge-card:hover::after,
-.challenge-card:active::after,
-.challenge-card:focus-within::after,
-.challenge-card:focus-visible::after {
-    transform: translate(-6px, -6px) scale(1.16) rotate(-22deg) !important;
-    color: rgba(212, 200, 165, 0.28) !important;
-}
-
-/* Slightly snappier press feedback on touchscreens */
-@media (hover: none) {
-    .vv-card:active .vv-watermark,
-    .challenge-card:active::after {
-        transition-duration: 0.28s !important;
-    }
 }
