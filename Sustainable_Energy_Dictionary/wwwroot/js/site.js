@@ -925,27 +925,42 @@ document.addEventListener("DOMContentLoaded", () => {
     const dateBadge = document.getElementById("dailyChallengeDateBadge");
     if (dateBadge) dateBadge.textContent = `Daily Trial · ${todayKey}`;
 
-    function ensureProgressFilterBar() {
-        if (document.getElementById("vvProgressFilterBar")) return;
-        const anchor = recommendationsGrid?.parentElement;
-        if (!anchor) return;
-        const bar = document.createElement("div");
-        bar.id = "vvProgressFilterBar";
-        bar.className = "d-flex flex-wrap align-items-center gap-2 mb-3";
-        bar.innerHTML = ["all", "unread", "read", "finished"].map(k =>
-            `<button type="button" class="vv-nav-btn py-1 px-2 small vv-prog-filter${k === "all" ? " active" : ""}" data-prog="${k}">${getStatusLabel(k)}</button>`
-        ).join("");
+function ensureProgressFilterBar() {
+    if (document.getElementById("vvProgressFilterBar")) return;
+    const anchor = recommendationsGrid?.parentElement;
+    if (!anchor) return;
+    const bar = document.createElement("div");
+    bar.id = "vvProgressFilterBar";
+    bar.className = "d-flex flex-wrap align-items-center gap-2";
+    bar.innerHTML = ["all", "unread", "read", "finished"].map(k =>
+        `<button type="button" class="vv-nav-btn py-1 px-2 small vv-prog-filter${k === "all" ? " active" : ""}" data-prog="${k}">${getStatusLabel(k)}</button>`
+    ).join("");
+
+    // On desktop/laptop, place inline beside "Recommended Folios" heading if possible
+    const headerRow = anchor.querySelector(":scope > .d-flex");
+    if (headerRow) {
+        headerRow.classList.add("vv-recs-header-row");
+        const hint = document.getElementById("recsProfileHint");
+        if (hint && hint.parentElement === headerRow) {
+            headerRow.insertBefore(bar, hint);
+        } else {
+            headerRow.appendChild(bar);
+        }
+    } else {
+        bar.classList.add("mb-3");
         anchor.insertBefore(bar, recommendationsGrid);
-        bar.querySelectorAll(".vv-prog-filter").forEach(btn => {
-            btn.addEventListener("click", () => {
-                bar.querySelectorAll(".vv-prog-filter").forEach(b => b.classList.remove("active"));
-                btn.classList.add("active");
-                currentProgressFilter = btn.dataset.prog;
-                if ((searchInput?.value || "").trim() || categoryFilter?.value) performSearch();
-                else renderGrid(recommendationsGrid, allTerms);
-            });
-        });
     }
+
+    bar.querySelectorAll(".vv-prog-filter").forEach(btn => {
+        btn.addEventListener("click", () => {
+            bar.querySelectorAll(".vv-prog-filter").forEach(b => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentProgressFilter = btn.dataset.prog;
+            if ((searchInput?.value || "").trim() || categoryFilter?.value) performSearch();
+            else renderGrid(recommendationsGrid, allTerms);
+        });
+    });
+}
     ensureProgressFilterBar();
 
     function updateProgressFilterLabels() {
