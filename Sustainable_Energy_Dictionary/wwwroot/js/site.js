@@ -1,4 +1,4 @@
-﻿document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => {
     let currentLevel = "HighSchool";
     let currentTier = "all";
     let currentLang = "en";
@@ -756,10 +756,49 @@
         const q2Text = isPro ? `In ${term.category} engineering, reducing parasitic losses directly ______ dispatchable net efficiency.` : `Lowering energy waste inside a ${term.category} system ______ overall useful output.`;
         const q3Text = isPro ? `Name a technical constraint or real-world deployment metric relevant to ${term.term}.` : `Where is ${term.term} used in the real world today?`;
 
+        const hasFormula = Boolean(term.technicalFormula);
+        const simHtml = (term.sim && term.sim.inputs) ? `
+            <div class="mt-3 p-3 rounded border" style="background:var(--vv-surface);border-color:var(--vv-bronze)!important;">
+                <div class="small fw-bold mb-2" data-tr>⚗ Interactive Formula Simulator (Plug in values)</div>
+                <div class="row g-2 align-items-end">
+                    ${term.sim.inputs.map(inp => `
+                        <div class="col-6 col-md-3">
+                            <label class="small text-muted d-block mb-1">${inp.label} (${inp.unit})</label>
+                            <input type="number" step="any" class="form-control form-control-sm vv-sim-in" data-sim-id="${inp.id}" value="${inp.def}">
+                        </div>
+                    `).join("")}
+                    <div class="col-12 col-md-3">
+                        <button type="button" class="vv-nav-btn w-100 py-1" id="runSimBtn">Calculate ${term.sim.targetLabel}</button>
+                    </div>
+                </div>
+                <div class="mt-2 small">Result: <strong id="simResultOut" class="text-success">—</strong> <span class="text-muted">${term.sim.targetUnit}</span></div>
+            </div>` : "";
+
+        const sec2Html = hasFormula ? `
+            <div id="sec-formula" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>II. Quantitative Relation & When to Use It</h5>
+                <div class="fs-4 text-center my-2">$$${term.technicalFormula}$$</div>
+                <p class="small mb-2" data-tr>${formatMathText(term.formulaPurpose || "")}</p>
+                <div class="vv-formula-legend">${symbols}</div>
+                ${simHtml}
+            </div>` : `
+            <div id="sec-formula" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>II. Interactive System Diagram (Conceptual)</h5>
+                <p class="small text-muted mb-2" data-tr>This folio is conceptual rather than equation-based. Click each stage to inspect its role in ${term.category}:</p>
+                <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 my-2">
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Input stage: Primary resource or policy signal enters the ${term.category} system.">1. Input</button>
+                    <span>→</span>
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Core mechanism: ${term.term} shapes conversion, governance, or reliability.">2. ${formatMathText(term.term)}</button>
+                    <span>→</span>
+                    <button type="button" class="vv-nav-btn vv-diag-node" data-note="Outcome: Delivers cleaner, lower-risk energy value to the grid and end users.">3. Grid Output</button>
+                </div>
+                <div id="diagNoteOut" class="small text-center mt-2 p-2 rounded" style="background:var(--vv-surface);border:1px dashed var(--vv-border);">Click any stage above to inspect it.</div>
+            </div>`;
+
         panel.innerHTML = `
             <nav class="vv-minimap" aria-label="Section Minimap">
                 <a class="vv-map-pill" href="#sec-overview" data-tr>I. Guided Explanation</a>
-                <a class="vv-map-pill" href="#sec-formula" data-tr>II. Formula & Scope</a>
+                <a class="vv-map-pill" href="#sec-formula" data-tr>II. ${hasFormula ? "Formula & Simulator" : "System Diagram"}</a>
                 <a class="vv-map-pill" href="#sec-deepdive" data-tr>III. In-Depth Analysis</a>
                 <a class="vv-map-pill" href="#sec-challenge" data-tr>IV. ${isPro ? "Professional" : "High School"} Check</a>
                 <a class="vv-map-pill" href="#sec-related" data-tr>V. Connected Folios</a>
@@ -771,12 +810,7 @@
                 <p class="mb-2"><strong data-tr>Real-Life Application Today:</strong> <span data-tr>${formatMathText(term.realLifeApplication || "")}</span></p>
                 <p class="mb-0 text-muted small"><strong data-tr>Field Benchmark:</strong> <span data-tr>${formatMathText(term.realWorldMetric || "")}</span></p>
             </div>
-            <div id="sec-formula" class="vv-section-block">
-                <h5 class="vv-serif fw-bold mb-2" data-tr>II. Quantitative Relation & When to Use It</h5>
-                ${term.technicalFormula ? `<div class="fs-4 text-center my-2">$$${term.technicalFormula}$$</div>` : ""}
-                <p class="small mb-2" data-tr>${formatMathText(term.formulaPurpose || "")}</p>
-                <div class="vv-formula-legend">${symbols}</div>
-            </div>
+            ${sec2Html}
             <div id="sec-deepdive" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>III. In-Depth Analysis & Engineering Context</h5>
                 <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade ${term.category} architectures via materials optimization and grid-code standardization.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
@@ -785,7 +819,7 @@
             </div>
             <div id="sec-challenge" class="vv-section-block">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. Three-Stage Mastery Check</h5>
+                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. ${term.sim ? "Four" : "Three"}-Stage Mastery Check</h5>
                     <button type="button" class="vv-nav-btn py-0 px-2" id="retryCardQuiz" data-tr>↻ Retry</button>
                 </div>
                 <div class="mb-3">
@@ -806,6 +840,15 @@
                     <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
                     <div class="small mt-1 quiz-res" id="shortFeedback"></div>
                 </div>
+                ${term.sim ? `
+                <div class="mt-3 pt-2 border-top">
+                    <p class="small fw-semibold mb-1" data-tr>D. Calculation Check: Using the simulator defaults above, what is ${term.sim.targetLabel} (${term.sim.targetUnit})?</p>
+                    <div class="d-flex gap-2">
+                        <input type="number" step="any" class="form-control form-control-sm" id="calcAns" placeholder="Enter value in ${term.sim.targetUnit}">
+                        <button type="button" class="vv-nav-btn" id="checkCalcBtn" data-tr>Check</button>
+                    </div>
+                    <div class="small mt-1 quiz-res" id="calcFeedback"></div>
+                </div>` : ""}
             </div>
             <div id="sec-related" class="vv-section-block mb-0">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>V. Connected Folios</h5>
@@ -825,12 +868,46 @@
         });
         on("retryCardQuiz", "click", () => {
             panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
-            const f = panel.querySelector("#fillBlankAns"), s = panel.querySelector("#shortAns");
-            if (f) f.value = ""; if (s) s.value = "";
+            const f = panel.querySelector("#fillBlankAns"), s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
+            if (f) f.value = ""; if (s) s.value = ""; if (c) c.value = "";
         });
         if (typeof renderMathInElement === "function") {
             renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
         }
+
+        // Interactive Formula Simulator handler
+        if (term.sim) {
+            const calc = () => {
+                const vals = {};
+                panel.querySelectorAll(".vv-sim-in").forEach(el => vals[el.dataset.simId] = parseFloat(el.value) || 0);
+                const res = term.sim.compute(vals);
+                const out = panel.querySelector("#simResultOut");
+                if (out) out.textContent = Number.isFinite(res) ? res.toFixed(2) : "—";
+            };
+            on("runSimBtn", "click", calc);
+            panel.querySelectorAll(".vv-sim-in").forEach(el => el.addEventListener("input", calc));
+            calc();
+
+            on("checkCalcBtn", "click", () => {
+                const defaults = {};
+                term.sim.inputs.forEach(inp => defaults[inp.id] = inp.def);
+                const expected = term.sim.compute(defaults);
+                const userVal = parseFloat(panel.querySelector("#calcAns")?.value);
+                const tol = Math.max(0.5, Math.abs(expected) * 0.03);
+                panel.querySelector("#calcFeedback").innerHTML =
+                    (Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol)
+                        ? `<span class="text-success">✓ Exact! ${term.sim.targetLabel} ≈ ${expected.toFixed(2)} ${term.sim.targetUnit}.</span>`
+                        : `<span class="text-danger">Not quite — try plugging the defaults into the simulator above (expected ≈ ${expected.toFixed(2)} ${term.sim.targetUnit}).</span>`;
+            });
+        }
+
+        // Interactive Conceptual Diagram handler
+        panel.querySelectorAll(".vv-diag-node").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const out = panel.querySelector("#diagNoteOut");
+                if (out) out.textContent = btn.dataset.note;
+            });
+        });
     }
 
     on("speakBtn", "click", () => {
