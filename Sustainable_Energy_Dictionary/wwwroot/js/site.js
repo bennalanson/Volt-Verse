@@ -2136,8 +2136,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const bodyEl = document.getElementById("quizBody");
         if (bodyEl) {
-            bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${q.tTopic}</div><p class="fw-semibold mb-2">${i + 1}. ${formatMathText(q.tPrompt)}</p><select class="form-select form-select-sm quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c.replace(/"/g, """)}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
-            if (typeof renderMathInElement === "function") {
+        bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${q.tTopic}</div><p class="fw-semibold mb-2">${i + 1}. ${formatMathText(q.tPrompt)}</p><select class="form-select form-select-sm quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c.replace(/"/g, """)}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");            if (typeof renderMathInElement === "function") {
                 renderMathInElement(bodyEl, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
             }
         }
