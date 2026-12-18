@@ -977,16 +977,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         const item = fcDeck[fcIdx], t = savedTermCache.get(item.query) || {};
         const rawDef = (currentLevel === "Professional" ? t.professionalDefinition : t.highSchoolDefinition) || "Opened in your reading trail.";
-        const [tCat, tTerm, tDef, tDefLbl, tFormLbl, tCardWord, tOfWord] = await Promise.all([
+        const [tCat, tTerm, tDef, tDefLbl, tFormLbl, tCardWord, tOfWord, tProfileName] = await Promise.all([
             tr(item.category),
             tr(item.query),
             tr(rawDef),
             tr("Definition"),
             tr("Formula"),
             tr("Card"),
-            tr("of")
+            tr("of"),
+            tr(getActiveProfile().name)
         ]);
-        if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${getActiveProfile().name})`;
+        if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${tProfileName})`;
         if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
         if (back) back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<p class="small mb-0"><strong>${tFormLbl}:</strong> <code>${t.technicalFormula}</code></p>` : ""}`;
     };
