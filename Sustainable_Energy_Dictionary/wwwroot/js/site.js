@@ -53,6 +53,36 @@ document.addEventListener("DOMContentLoaded", () => {
         return Number.isFinite(f1) && Math.abs(f1) < Math.max(1e-2, Math.abs(targetGoal) * 0.05) ? x1 : NaN;
     }
 
+    // --- Helper: Extract a unique blanked sentence & keyword from a specific card ---
+    function buildUniqueBlankQuestion(term, isPro) {
+        const stopWords = new Set(["the","and","for","that","with","this","from","into","when","which","their","about","makes","helps","turns","guides","used","very","more","less","than","over","under","each","both","only","also","such","have","has","can","will","are","was","were","been","being"]);
+        const src = isPro
+            ? (term.professionalDefinition || term.highSchoolDefinition || "")
+            : (term.highSchoolDefinition || term.realLifeApplication || "");
+        const termWords = new Set((term.term || "").toLowerCase().split(/\W+/).filter(Boolean));
+        const candidates = (src.match(/\b[A-Za-z]{5,}\b/g) || []).filter(w => {
+            const lw = w.toLowerCase();
+            return !stopWords.has(lw) && !termWords.has(lw);
+        });
+        if (!candidates.length) {
+            return {
+                prompt: `In ${term.term}, reducing unwanted losses generally ______ overall useful output.`,
+                answer: "increases",
+                hint: isPro ? "Think about net dispatchable efficiency." : "Less wasted energy means useful output goes up."
+            };
+        }
+        // Pick deterministically per card so different cards in the same category get different blanks
+        const chosen = candidates[(term.term.length * 3 + (isPro ? 1 : 0)) % candidates.length];
+        const escaped = chosen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const snippet = src.length > 150 ? src.slice(0, 150).replace(/\s+\S*$/, "") + "..." : src;
+        const blanked = snippet.replace(new RegExp(`\\b${escaped}\\b`, "i"), "______");
+        return {
+            prompt: `${term.term}: "${blanked}"`,
+            answer: chosen.toLowerCase(),
+            hint: `Starts with "${chosen[0].toUpperCase()}" (${chosen.length} letters).`
+        };
+    }
+
     // --- Multi-Profile History Store (Switchable Histories + Algorithm) ---
     function loadProfiles() {
         try {
@@ -798,8 +828,24 @@ document.addEventListener("DOMContentLoaded", () => {
             return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('termModal')).hide();">${label}</button>`;
         }).join("");
         const isPro = currentLevel === "Professional";
-        const q2Text = isPro ? `In ${term.category} engineering, reducing parasitic losses directly ______ dispatchable net efficiency.` : `Lowering energy waste inside a ${term.category} system ______ overall useful output.`;
-        const q3Text = isPro ? `Name a technical constraint or real-world deployment metric relevant to ${term.term}.` : `Where is ${term.term} used in the real world today?`;
+
+        // --- Unique Per-Card Quiz Builders (4-Option MCQ + Unique Blank + Unique Short Answer + Q4 Scenario/Calc) ---
+        const allHalls = ["Solar", "Wind", "Grid Storage", "Hydrogen", "Policy & Economics", "Geothermal", "Hydro & Marine", "Nuclear & Fusion", "Grid Physics"];
+        const wrongHalls = allHalls.filter(h => h !== term.category).sort(() => Math.random() - 0.5).slice(0, 3);
+        const mcqChoices = [
+            { label: term.category, correct: true },
+            ...wrongHalls.map(h => ({ label: h, correct: false }))
+        ].sort(() => Math.random() - 0.5);
+
+        const blankQ = buildUniqueBlankQuestion(term, isPro);
+
+        const q3Prompt = isPro
+            ? (term.realWorldMetric
+                ? `Cite or interpret the engineering benchmark or constraint relevant to ${term.term} (e.g., efficiency, limit, or cost metric).`
+                : `Identify a specific engineering trade-off or deployment constraint for ${term.term} in ${term.category}.`)
+            : (term.realLifeApplication
+                ? `Give one real-world place or device where ${term.term} is used today.`
+                : `How does ${term.term} help make ${term.category} cleaner or more reliable?`);
 
         const hasFormula = Boolean(term.technicalFormula);
         const targetLabelHtml = term.sim ? formatMathText(term.sim.targetLabel) : "";
@@ -872,6 +918,16 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        const q4NonFormulaHtml = !calcChallenge ? `
+            <div class="mt-3 pt-2 border-top">
+                <p class="small fw-semibold mb-1" data-tr>D. Concept Check (${isPro ? "Engineering Scope" : "Quick Check"}): True or False — ${term.term} is primarily classified under ${term.category} rather than ${wrongHalls[0]}.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="vv-nav-btn" id="tfTrueBtn" data-tr>True</button>
+                    <button type="button" class="vv-nav-btn" id="tfFalseBtn" data-tr>False</button>
+                </div>
+                <div class="small mt-1 quiz-res" id="tfFeedback"></div>
+            </div>` : "";
+
         const sec2Html = hasFormula ? `
             <div id="sec-formula" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>II. Quantitative Relation & When to Use It</h5>
@@ -917,25 +973,24 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <div id="sec-challenge" class="vv-section-block">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. ${term.sim ? "Four" : "Three"}-Stage Mastery Check</h5>
+                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. Four-Stage Mastery Check</h5>
                     <button type="button" class="vv-nav-btn py-0 px-2" id="retryCardQuiz" data-tr>↻ Retry</button>
                 </div>
                 <div class="mb-3">
-                    <p class="small fw-semibold mb-1" data-tr>A. Multiple Choice: Which energy hall houses ${term.term}?</p>
+                    <p class="small fw-semibold mb-1" data-tr>A. Multiple Choice (${isPro ? "4-Option Domain Check" : "4-Option Hall Match"}): Which energy hall houses ${term.term}?</p>
                     <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="vv-nav-btn" id="mcqCorrectBtn" data-tr>${term.category}</button>
-                        <button type="button" class="vv-nav-btn" id="mcqWrongBtn" data-tr>Fossil Peaking</button>
+                        ${mcqChoices.map((ch, idx) => `<button type="button" class="vv-nav-btn vv-mcq-opt" data-correct="${ch.correct}" data-idx="${idx}" data-tr>${ch.label}</button>`).join("")}
                     </div>
                     <div class="small mt-1 quiz-res" id="mcqFeedback"></div>
                 </div>
                 <div class="mb-3">
-                    <p class="small fw-semibold mb-1" data-tr>B. Fill in the Blank: ${q2Text}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" data-tr-placeholder placeholder="e.g., increases"><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
+                    <p class="small fw-semibold mb-1" data-tr>B. Fill in the Blank: ${blankQ.prompt}</p>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" data-tr-placeholder placeholder="Type the missing word..."><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
                     <div class="small mt-1 quiz-res" id="fillFeedback"></div>
                 </div>
                 <div>
-                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer: ${q3Text}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit...' : 'e.g., rooftops, dams...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
+                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer: ${q3Prompt}</p>
+                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit, LCOE...' : 'e.g., rooftops, dams, grids...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
                     <div class="small mt-1 quiz-res" id="shortFeedback"></div>
                 </div>
                 ${calcChallenge ? `
@@ -946,36 +1001,60 @@ document.addEventListener("DOMContentLoaded", () => {
                         <button type="button" class="vv-nav-btn" id="checkCalcBtn" data-tr>Check</button>
                     </div>
                     <div class="small mt-1 quiz-res" id="calcFeedback"></div>
-                </div>` : ""}
+                </div>` : q4NonFormulaHtml}
             </div>
             <div id="sec-related" class="vv-section-block mb-0">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>V. Connected Folios</h5>
                 <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted" data-tr>Explore via Search.</span>'}</div>
             </div>`;
-        on("mcqCorrectBtn", "click", async () => {
-            const msg = await tr(`✓ Correct — ${term.category}.`);
-            panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+
+        // 4-option MCQ handler
+        panel.querySelectorAll(".vv-mcq-opt").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isOk = btn.dataset.correct === "true";
+                if (isOk) {
+                    const msg = await tr(`✓ Correct — ${term.category}.`);
+                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+                } else {
+                    const msg = await tr("Not quite — check the folio header hall.");
+                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                }
+            });
         });
-        on("mcqWrongBtn", "click", async () => {
-            const msg = await tr("Not quite — check the folio header hall.");
-            panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
-        });
+
+        // Unique per-card Fill-in-the-Blank handler
         on("checkFillBtn", "click", async () => {
-            const val = (panel.querySelector("#fillBlankAns")?.value || "").toLowerCase();
-            if (/(increas|rais|boost|improv|elevat|high|grow|better|up)/.test(val)) {
-                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-success">${await tr("✓ Correct! Lowering losses leaves more useful clean energy output.")}</span>`;
+            const val = (panel.querySelector("#fillBlankAns")?.value || "").trim().toLowerCase();
+            if (val && (val === blankQ.answer || blankQ.answer.includes(val) && val.length >= 4)) {
+                const msg = await tr(`✓ Correct! The missing word is "${blankQ.answer}".`);
+                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
             } else {
-                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-danger">${await tr("Hint: Less wasted energy means efficiency goes up.")}</span>`;
+                const msg = await tr(`Not quite — Hint: ${blankQ.hint}`);
+                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
             }
         });
+
         on("checkShortBtn", "click", async () => {
-            const val = (panel.querySelector("#shortAns")?.value || "").toLowerCase();
-            if (/(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage)/.test(val)) {
+            const val = (panel.querySelector("#shortAns")?.value || "").trim().toLowerCase();
+            const termHits = (term.term || "").toLowerCase().split(/\W+/).filter(w => w.length >= 4);
+            const matchedTerm = termHits.some(w => val.includes(w));
+            if (matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon)/.test(val)) {
                 panel.querySelector("#shortFeedback").innerHTML = `<span class="text-success">${await tr("✓ Solid connection!")}</span>`;
             } else {
-                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Close — try naming a relevant system or constraint.")}</span>`;
+                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
             }
         });
+
+        // Non-formula Q4 True/False handler
+        on("tfTrueBtn", "click", async () => {
+            const msg = await tr(`✓ Correct — ${term.term} belongs to ${term.category}.`);
+            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+        });
+        on("tfFalseBtn", "click", async () => {
+            const msg = await tr(`Not quite — ${term.term} is classified under ${term.category}.`);
+            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+        });
+
         on("retryCardQuiz", "click", () => {
             panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
             const f = panel.querySelector("#fillBlankAns"), s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
@@ -999,7 +1078,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 return vals;
             };
 
-            // Seed the known target input with the default computed value
             if (targetInp) {
                 const initVal = term.sim.compute(getKnownInputVals());
                 if (Number.isFinite(initVal)) targetInp.value = initVal.toFixed(2);
