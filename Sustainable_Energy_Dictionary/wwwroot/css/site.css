@@ -879,3 +879,121 @@ body.theme-archive .vv-manuscript-frame {
     opacity: 0.24;
     color: var(--vv-bronze, #9C7A4C);
 }
+
+/* ==========================================================
+   Mobile Responsive Fixes (Portrait & Landscape)
+   ========================================================== */
+
+/* Global overflow & text-wrap safety */
+html, body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+}
+.vv-card, .vv-card-body, .modal-content, .vv-section-block {
+    min-width: 0;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+}
+
+/* Portrait Mobile (≤ 576px) */
+@media (max-width: 576px) {
+    /* Prevent flex rows from colliding or pushing titles underneath cards */
+    .d-flex.justify-content-between.align-items-start,
+    .d-flex.justify-content-between.align-items-center,
+    .d-flex.justify-content-between.align-items-end {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+
+    /* Card titles & badges stack cleanly instead of overlapping */
+    .vv-card-title {
+        font-size: 1.05rem !important;
+        line-height: 1.25 !important;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    .tier-badge, .vv-mastery-seal, .vv-cat-pill, .vv-status-badge {
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    /* Keep Challenge / section headers locked above their own content */
+    #sec-challenge > .d-flex,
+    #atlasResultsHeader,
+    #dailyChallengeDateBadge,
+    #recsProfileHint {
+        width: 100%;
+        text-align: left !important;
+        margin-top: 2px;
+    }
+
+    /* Full-width comfy buttons & filter bars */
+    #vvProgressFilterBar {
+        gap: 6px !important;
+    }
+    #vvProgressFilterBar .vv-prog-filter {
+        flex: 1 1 calc(50% - 6px);
+        text-align: center;
+    }
+    .vv-minimap {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+        padding-bottom: 6px;
+    }
+    .vv-minimap .vv-map-pill {
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    /* Modals fit cleanly with breathing room */
+    .modal-dialog {
+        margin: 8px !important;
+    }
+    .modal-body {
+        padding: 12px !important;
+    }
+    .vv-math-scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        max-width: 100%;
+        padding-bottom: 4px;
+    }
+    #quizTimer {
+        width: 100%;
+        text-align: center;
+    }
+}
+
+/* Landscape Mobile (short height, wide width) */
+@media (max-height: 500px) and (orientation: landscape) {
+    .modal-dialog {
+        margin: 6px auto !important;
+        max-width: 96vw !important;
+    }
+    .modal-content {
+        max-height: 94vh;
+    }
+    .modal-body {
+        max-height: 70vh;
+        overflow-y: auto;
+        padding: 10px 14px !important;
+    }
+    #atlasViewport {
+        height: 55vh !important;
+        max-height: 260px !important;
+    }
+    .vv-card-body {
+        padding: 12px !important;
+    }
+    .vv-section-block {
+        padding: 10px 12px !important;
+    }
+    /* Keep portrait/landscape header & footer compact */
+    #vv-header, #vv-footer {
+        padding-top: 6px !important;
+        padding-bottom: 6px !important;
+    }
+}
