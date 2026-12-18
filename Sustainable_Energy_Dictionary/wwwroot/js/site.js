@@ -1,6 +1,9 @@
 document.addEventListener("DOMContentLoaded", () => {
     const LANG_KEY = "vv_lang_pref_v1";
     const NOTES_KEY = "vv_card_notes_v1";
+    const GLOBAL_PERKS_KEY = "vv_global_perks_v1"; // Deepest persistent layer across ALL history profiles
+    const SEEN_BADGES_KEY = "vv_seen_badges_v1";   // Tracks already-notified badges so toasts only fire once per unlock
+
     let currentLevel = "HighSchool";
     let currentTier = "all";
     let currentProgressFilter = "all"; // all | unread | read | finished
@@ -26,6 +29,45 @@ document.addEventListener("DOMContentLoaded", () => {
         if (el) el.addEventListener(evt, fn);
     };
 
+    // --- Deep Global Perks Store (Cross-History: survives new profiles & clearing history) ---
+    function loadGlobalPerks() {
+        try {
+            const p = JSON.parse(localStorage.getItem(GLOBAL_PERKS_KEY) || "{}");
+            return {
+                unlockedThemes: Array.isArray(p.unlockedThemes) ? p.unlockedThemes : [],
+                sovereignUnlocked: Boolean(p.sovereignUnlocked),
+                all365Unlocked: Boolean(p.all365Unlocked),
+                halfCatsUnlocked: Boolean(p.halfCatsUnlocked),
+                maxPerfectChallenge: Number(p.maxPerfectChallenge || 0),
+                ...p
+            };
+        } catch {
+            return { unlockedThemes: [], sovereignUnlocked: false, all365Unlocked: false, halfCatsUnlocked: false, maxPerfectChallenge: 0 };
+        }
+    }
+    function saveGlobalPerks(perks) {
+        localStorage.setItem(GLOBAL_PERKS_KEY, JSON.stringify(perks));
+    }
+    function loadSeenBadges() {
+        try { return JSON.parse(localStorage.getItem(SEEN_BADGES_KEY) || "[]"); } catch { return []; }
+    }
+    function saveSeenBadges(arr) {
+        localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(arr));
+    }
+
+    // Category-specific cross-history background themes unlocked by completing each category
+    const CATEGORY_THEMES = {
+        "Solar": { id: "cat-solar", label: "Helios Gold (Solar)", className: "theme-cat-solar", bg: "radial-gradient(circle at top right, #fff3d1, #f6ead0 48%, #efe0be)" },
+        "Wind": { id: "cat-wind", label: "Zephyr Sage (Wind)", className: "theme-cat-wind", bg: "radial-gradient(circle at top left, #e6f2ec, #e9efe9 50%, #dae5dc)" },
+        "Grid Storage": { id: "cat-storage", label: "Voltaic Indigo (Storage)", className: "theme-cat-storage", bg: "radial-gradient(circle at top right, #e5e9f5, #eceee9 52%, #dce1ee)" },
+        "Hydrogen": { id: "cat-hydrogen", label: "Electrolysis Cyan (H₂)", className: "theme-cat-hydrogen", bg: "radial-gradient(circle at top left, #e1f4f7, #ebf1f0 52%, #d5ebee)" },
+        "Policy & Economics": { id: "cat-policy", label: "Charter Crimson (Policy)", className: "theme-cat-policy", bg: "radial-gradient(circle at top right, #f5e6e2, #f4ece3 52%, #ead8d2)" },
+        "Geothermal": { id: "cat-geo", label: "Magma Amber (Geothermal)", className: "theme-cat-geo", bg: "radial-gradient(circle at bottom right, #f7dfd1, #f3ebe2 50%, #ead6c7)" },
+        "Hydro & Marine": { id: "cat-hydro", label: "Tidal Slate (Hydro)", className: "theme-cat-hydro", bg: "radial-gradient(circle at top left, #dbeaf0, #eaeff0 52%, #cfe1e8)" },
+        "Nuclear & Fusion": { id: "cat-nuclear", label: "Tokamak Violet (Nuclear)", className: "theme-cat-nuclear", bg: "radial-gradient(circle at top right, #ebe5f5, #eeece8 52%, #dfd6ee)" },
+        "Grid Physics": { id: "cat-physics", label: "Ohm's Bronze (Physics)", className: "theme-cat-physics", bg: "radial-gradient(circle at bottom left, #efe3cf, #f4efe6 52%, #e5d5bc)" }
+    };
+
     const loadCardNotes = () => {
         try { return JSON.parse(localStorage.getItem(NOTES_KEY) || "{}"); } catch { return {}; }
     };
@@ -41,21 +83,175 @@ document.addEventListener("DOMContentLoaded", () => {
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^\{([^}]+)\}/g, "$1<sup>$2</sup>")
         .replace(/([A-Za-z0-9ηρΔβΩΦΣλμωαθγσετφπ\)])\^([A-Za-z0-9+\-]+)/g, "$1<sup>$2</sup>");
 
-    // --- Inject subtle CSS for drifting Atlas clouds & badge seals ---
+    // --- Inject CSS for Atlas clouds, Badges, Toasts, Stylized Popups & Cross-History Themes ---
     if (!document.getElementById("vv-atlas-badge-styles")) {
         const st = document.createElement("style");
         st.id = "vv-atlas-badge-styles";
+        const catThemeCss = Object.values(CATEGORY_THEMES).map(t => `
+            body.${t.className} { background: ${t.bg} fixed !important; }
+        `).join("\n");
         st.textContent = `
             @keyframes vvCloudDrift { 0% { transform: translateX(0px); } 50% { transform: translateX(22px); } 100% { transform: translateX(0px); } }
             .vv-atlas-cloud { animation: vvCloudDrift 18s ease-in-out infinite; }
             .vv-atlas-cloud.slow { animation-duration: 26s; }
             body.no-motion .vv-atlas-cloud { animation: none !important; }
-            .vv-badge-card { background: var(--vv-surface-soft); border: 1px solid var(--vv-border); border-radius: 10px; padding: 10px 6px; text-align: center; transition: transform .18s ease, opacity .18s ease; height: 100%; }
+            .vv-badge-card { background: var(--vv-surface-soft); border: 1px solid var(--vv-border); border-radius: 10px; padding: 10px 6px; text-align: center; transition: transform .18s ease, opacity .18s ease, box-shadow .18s ease; height: 100%; }
             .vv-badge-card.locked { opacity: 0.42; filter: grayscale(0.85); }
             .vv-badge-card.unlocked { border-color: #9C7A4C; box-shadow: 0 2px 8px rgba(156,122,76,0.16); }
             .vv-badge-card.unlocked:hover { transform: translateY(-2px); }
+            .vv-badge-card.sovereign.unlocked { border-color: #d4af37; background: linear-gradient(145deg, #1b221e, #2b2619); color: #f7e6b5; box-shadow: 0 4px 16px rgba(212,175,55,0.35); }
+            .vv-badge-perk-tag { font-size: 0.56rem; display: inline-block; margin-top: 3px; padding: 1px 5px; border-radius: 6px; background: rgba(156,122,76,0.16); color: #6B4E23; font-weight: 600; }
+            .vv-badge-card.sovereign .vv-badge-perk-tag { background: rgba(212,175,55,0.25); color: #f7d97a; }
+
+            /* Achievement Toast Container (Responsive Vertical & Horizontal Mobile) */
+            #vv-toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1095; display: flex; flex-direction: column; gap: 10px; max-width: min(360px, calc(100vw - 32px)); pointer-events: none; }
+            .vv-ach-toast { pointer-events: auto; display: flex; align-items: center; gap: 12px; background: var(--vv-surface, #FAF8F3); color: var(--vv-ink, #1C2620); border: 1.5px solid #9C7A4C; border-left: 5px solid #853A2B; border-radius: 12px; padding: 12px 14px; box-shadow: 0 10px 28px rgba(28,38,32,0.22); transform: translateY(20px); opacity: 0; transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .28s ease; }
+            .vv-ach-toast.show { transform: translateY(0); opacity: 1; }
+            .vv-ach-toast.sovereign { background: linear-gradient(135deg, #171d19, #2c2516); color: #f9ebc3; border-color: #d4af37; border-left-color: #d4af37; }
+            @media (max-width: 576px) { #vv-toast-container { bottom: 14px; right: 14px; left: 14px; max-width: none; } }
+
+            /* Stylized Confirmation / Prompt Dialog */
+            #vvDialogBackdrop { position: fixed; inset: 0; background: rgba(20, 26, 22, 0.56); backdrop-filter: blur(3px); z-index: 1100; display: none; align-items: center; justify-content: center; padding: 16px; }
+            #vvDialogBackdrop.open { display: flex; }
+            .vv-dialog-box { width: 100%; max-width: 420px; background: var(--vv-surface, #FAF8F3); color: var(--vv-ink, #1C2620); border: 1.5px solid #9C7A4C; border-radius: 14px; padding: 20px; box-shadow: 0 18px 42px rgba(0,0,0,0.28); font-family: inherit; }
+            .vv-dialog-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-size: 1.25rem; margin-bottom: 6px; color: var(--vv-accent, #1D3A2D); }
+            .vv-dialog-msg { font-size: 0.92rem; line-height: 1.45; margin-bottom: 14px; }
+
+            /* Category Finisher Cross-History Backgrounds */
+            ${catThemeCss}
+
+            /* Ultimate Sovereign of Volt & Verse Theme (Premium Obsidian & Gilded Gold) */
+            body.theme-sovereign {
+                --vv-surface: #181e1b;
+                --vv-surface-soft: #222925;
+                --vv-border: #8e7232;
+                --vv-ink: #f4ebd0;
+                --vv-accent: #e0bf62;
+                background: radial-gradient(circle at 20% 10%, #2a2415 0%, #141916 48%, #0e1210 100%) fixed !important;
+                color: #f4ebd0 !important;
+            }
+            body.theme-sovereign .vv-card,
+            body.theme-sovereign .modal-content {
+                background: linear-gradient(155deg, rgba(34,41,37,0.96), rgba(22,26,23,0.98)) !important;
+                border-color: rgba(212,175,55,0.48) !important;
+                color: #f4ebd0 !important;
+                box-shadow: 0 6px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(212,175,55,0.2) !important;
+            }
+            body.theme-sovereign .vv-nav-btn {
+                border-color: rgba(212,175,55,0.5) !important;
+                color: #f4e2a8 !important;
+            }
+            body.theme-sovereign .vv-nav-btn.active,
+            body.theme-sovereign .vv-nav-btn:hover {
+                background: rgba(212,175,55,0.18) !important;
+            }
+            body.theme-sovereign .text-muted { color: #b8aa83 !important; }
+            .vv-sovereign-crest { display: none; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; background: linear-gradient(135deg, #d4af37, #f5df8c); color: #1b170b; font-weight: 700; letter-spacing: 0.04em; margin-left: 6px; vertical-align: middle; }
+            body.has-sovereign-perk .vv-sovereign-crest { display: inline-block; }
         `;
         document.head.appendChild(st);
+    }
+
+    // --- Seamless Achievement Toast Notification System ---
+    function ensureToastContainer() {
+        let c = document.getElementById("vv-toast-container");
+        if (!c) {
+            c = document.createElement("div");
+            c.id = "vv-toast-container";
+            document.body.appendChild(c);
+        }
+        return c;
+    }
+
+    async function showAchievementToast(badge) {
+        const container = ensureToastContainer();
+        const [tUnlockedHdr, tName, tPerk] = await Promise.all([
+            tr("Achievement Unlocked!"),
+            tr(badge.name),
+            badge.perk ? tr(badge.perk) : Promise.resolve("")
+        ]);
+        const toast = document.createElement("div");
+        toast.className = `vv-ach-toast${badge.isSovereign ? " sovereign" : ""}`;
+        toast.innerHTML = `
+            <div style="flex-shrink:0;">${badge.icon}</div>
+            <div style="min-width:0;flex:1;">
+                <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.8;font-weight:700;">${tUnlockedHdr}</div>
+                <div style="font-weight:700;font-size:0.95rem;line-height:1.2;">${tName}</div>
+                ${tPerk ? `<div style="font-size:0.74rem;opacity:0.88;margin-top:2px;">✦ ${tPerk}</div>` : ""}
+            </div>
+            <button type="button" aria-label="Close" style="background:none;border:none;color:inherit;font-size:1.1rem;cursor:pointer;padding:0 4px;">×</button>
+        `;
+        toast.querySelector("button").onclick = () => {
+            toast.classList.remove("show");
+            setTimeout(() => toast.remove(), 300);
+        };
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add("show"));
+        setTimeout(() => {
+            if (toast.isConnected) {
+                toast.classList.remove("show");
+                setTimeout(() => toast.remove(), 300);
+            }
+        }, badge.isSovereign ? 7500 : 5000);
+    }
+
+    // --- Stylized Translatable Dialog (replaces browser alert/confirm/prompt) ---
+    function ensureDialogDom() {
+        let el = document.getElementById("vvDialogBackdrop");
+        if (!el) {
+            el = document.createElement("div");
+            el.id = "vvDialogBackdrop";
+            el.innerHTML = `
+                <div class="vv-dialog-box" role="dialog" aria-modal="true">
+                    <div class="vv-dialog-title" id="vvDlgTitle"></div>
+                    <div class="vv-dialog-msg" id="vvDlgMsg"></div>
+                    <input type="text" class="form-control form-control-sm mb-3 d-none" id="vvDlgInput">
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="vv-nav-btn py-1 px-3 d-none" id="vvDlgCancel"></button>
+                        <button type="button" class="vv-nav-btn active py-1 px-3" id="vvDlgOk"></button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    async function vvDialog({ title = "Volt & Verse", message = "", mode = "alert", defaultValue = "", okText = "OK", cancelText = "Cancel" }) {
+        const backdrop = ensureDialogDom();
+        const [tTitle, tMsg, tOk, tCancel] = await Promise.all([
+            tr(title), tr(message), tr(okText), tr(cancelText)
+        ]);
+        return new Promise((resolve) => {
+            const titleEl = document.getElementById("vvDlgTitle");
+            const msgEl = document.getElementById("vvDlgMsg");
+            const inpEl = document.getElementById("vvDlgInput");
+            const okBtn = document.getElementById("vvDlgOk");
+            const cancelBtn = document.getElementById("vvDlgCancel");
+
+            titleEl.textContent = tTitle;
+            msgEl.textContent = tMsg;
+            okBtn.textContent = tOk;
+            cancelBtn.textContent = tCancel;
+
+            inpEl.classList.toggle("d-none", mode !== "prompt");
+            cancelBtn.classList.toggle("d-none", mode === "alert");
+            if (mode === "prompt") inpEl.value = defaultValue;
+
+            backdrop.classList.add("open");
+            if (mode === "prompt") setTimeout(() => inpEl.focus(), 50);
+
+            const cleanup = (val) => {
+                backdrop.classList.remove("open");
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+                inpEl.onkeydown = null;
+                resolve(val);
+            };
+            okBtn.onclick = () => cleanup(mode === "prompt" ? inpEl.value.trim() : true);
+            cancelBtn.onclick = () => cleanup(mode === "prompt" ? null : false);
+            inpEl.onkeydown = (e) => { if (e.key === "Enter") cleanup(inpEl.value.trim()); if (e.key === "Escape") cleanup(null); };
+        });
     }
 
     // --- Atlas Map Enhancer (Carved Bay, Guildhall, Nuclear Citadel, 3 Tree Types, Extra Ships, Drifting Clouds) ---
@@ -76,14 +272,12 @@ document.addEventListener("DOMContentLoaded", () => {
             return el;
         };
 
-        // 1. Carved C-shaped Bay shoreline arcs & wave hatching (Hydro & Marine cove)
         const bayGroup = make("g", { opacity: "0.75" });
         make("path", { d: "M 330 690 C 260 720, 260 800, 340 835 C 395 855, 455 835, 470 790", fill: "rgba(116,162,175,0.22)", stroke: "#3b5b63", "stroke-width": "2.4" }, bayGroup);
         make("path", { d: "M 340 715 C 292 738, 292 786, 350 812", fill: "none", stroke: "#4a6f78", "stroke-width": "1.2", "stroke-dasharray": "8 6" }, bayGroup);
         make("path", { d: "M 358 738 C 325 752, 325 776, 365 792", fill: "none", stroke: "#4a6f78", "stroke-width": "1.1", "stroke-dasharray": "5 5" }, bayGroup);
         make("path", { d: "M 455 790 L 420 778 M 428 776 L 424 786 M 440 780 L 436 790", stroke: "#4a3b2a", "stroke-width": "2" }, bayGroup);
 
-        // 2. Policy & Economics Guildhall Buildings Cluster
         const guildGroup = make("g", { transform: "translate(780, 560)", opacity: "0.9" });
         make("rect", { x: "-26", y: "-14", width: "52", height: "28", fill: "#e9dec6", stroke: "#3a2e20", "stroke-width": "1.8" }, guildGroup);
         make("polygon", { points: "-30,-14 0,-34 30,-14", fill: "#853A2B", stroke: "#3a2e20", "stroke-width": "1.8" }, guildGroup);
@@ -92,7 +286,6 @@ document.addEventListener("DOMContentLoaded", () => {
         make("polygon", { points: "-48,-4 -36,-14 -24,-4", fill: "#6b4e23", stroke: "#3a2e20", "stroke-width": "1.4" }, guildGroup);
         make("path", { d: "M 28 14 L 28 -28 L 42 -22 L 28 -16", fill: "#9C7A4C", stroke: "#3a2e20", "stroke-width": "1.4" }, guildGroup);
 
-        // 3. Nuclear & Fusion Citadel (Twin Cooling Towers + Containment Dome)
         const nucGroup = make("g", { transform: "translate(1160, 310)", opacity: "0.92" });
         make("path", { d: "M -42 18 Q -30 -8 -36 -30 L -16 -30 Q -22 -8 -10 18 Z", fill: "#dcd4c3", stroke: "#2c312e", "stroke-width": "1.8" }, nucGroup);
         make("path", { d: "M 10 18 Q 22 -8 16 -30 L 36 -30 Q 30 -8 42 18 Z", fill: "#dcd4c3", stroke: "#2c312e", "stroke-width": "1.8" }, nucGroup);
@@ -100,13 +293,12 @@ document.addEventListener("DOMContentLoaded", () => {
         make("path", { d: "M -26 -35 C -30 -44, -20 -48, -24 -56", fill: "none", stroke: "#7a857e", "stroke-width": "1.6", opacity: "0.7" }, nucGroup);
         make("path", { d: "M 26 -35 C 22 -44, 32 -48, 28 -56", fill: "none", stroke: "#7a857e", "stroke-width": "1.6", opacity: "0.7" }, nucGroup);
 
-        // 4. Three Tree Styles & Dense Forests (Deciduous, Northern Pine, Coastal Windswept)
         const drawDeciduous = (x, y, s = 1, parent) => {
             make("circle", { cx: x, cy: y - 4 * s, r: 8 * s, fill: "#6e8762", stroke: "#2f3d28", "stroke-width": "1.2" }, parent);
             make("line", { x1: x, y1: y + 3 * s, x2: x, y2: y + 9 * s, stroke: "#3e2f1e", "stroke-width": "1.6" }, parent);
         };
         const drawPine = (x, y, s = 1, parent) => {
-            make("polygon", { points: `${x},${y - 16 * s} ${x - 7 * s},${y + 4 * s} ${x + 7 * s},${y + 4 * s}`, fill: "#466348", stroke: "#233324", "stroke-width": "1.1" }, parent);
+            make("polygon", { points: `${x},${y - 16 * s} ${x - 8 * s},${y + 4 * s} ${x + 8 * s},${y + 4 * s}`, fill: "#466348", stroke: "#233324", "stroke-width": "1.1" }, parent);
             make("line", { x1: x, y1: y + 4 * s, x2: x, y2: y + 9 * s, stroke: "#3e2f1e", "stroke-width": "1.4" }, parent);
         };
         const drawCoastalTree = (x, y, s = 1, parent) => {
@@ -121,7 +313,6 @@ document.addEventListener("DOMContentLoaded", () => {
         deciduousGroves.forEach(([x, y]) => drawDeciduous(x, y, 1.1, forestGroup));
         coastalGroves.forEach(([x, y]) => drawCoastalTree(x, y, 1.0, forestGroup));
 
-        // 5. Extra Ships along Sea Lanes with Wake Dashes
         const drawShip = (x, y, s = 1, parent) => {
             const g = make("g", { transform: `translate(${x}, ${y}) scale(${s})` }, parent);
             make("path", { d: "M -18 6 Q 0 14 18 6 L 12 0 L -12 0 Z", fill: "#7a5b38", stroke: "#2c2217", "stroke-width": "1.3" }, g);
@@ -135,7 +326,6 @@ document.addEventListener("DOMContentLoaded", () => {
         drawShip(1520, 490, 0.95, shipGroup);
         drawShip(1440, 860, 0.8, shipGroup);
 
-        // 6. Drifting Parchment Clouds
         const drawCloud = (x, y, s = 1, slow = false) => {
             const g = make("g", { class: `vv-atlas-cloud${slow ? " slow" : ""}`, transform: `translate(${x}, ${y}) scale(${s})`, opacity: "0.55" });
             make("path", { d: "M -36 10 C -46 10, -48 -6, -32 -8 C -28 -24, -4 -26, 6 -12 C 20 -20, 42 -10, 38 10 Z", fill: "#faf6ec", stroke: "#b8ac92", "stroke-width": "1.2" }, g);
@@ -220,39 +410,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const t = term.term;
         if (isPro) {
             return [
-                {
-                    id: "grid",
-                    label: "Utility / Grid Scale",
-                    detail: `At utility scale, ${t} is governed by capacity factor, interconnection queue limits, and grid-code compliance across ${cat} portfolios. Operators monitor real-time ramp rates and degradation curves to protect dispatchability.`
-                },
-                {
-                    id: "micro",
-                    label: "Distributed / Microgrid",
-                    detail: `In localized microgrids, ${t} prioritizes modularity, voltage/frequency ride-through, and load-following agility. Capital cost per kW is balanced against resilience and avoided peak-demand charges.`
-                },
-                {
-                    id: "fault",
-                    label: "Fault / Extreme Condition",
-                    detail: `Under abnormal thermal, aerodynamic, or grid-fault events, ${t} relies on protective derating, islanding logic, or redundancy to prevent cascading trip-offs inside ${cat} infrastructure.`
-                }
+                { id: "grid", label: "Utility / Grid Scale", detail: `At utility scale, ${t} is governed by capacity factor, interconnection queue limits, and grid-code compliance across ${cat} portfolios. Operators monitor real-time ramp rates and degradation curves to protect dispatchability.` },
+                { id: "micro", label: "Distributed / Microgrid", detail: `In localized microgrids, ${t} prioritizes modularity, voltage/frequency ride-through, and load-following agility. Capital cost per kW is balanced against resilience and avoided peak-demand charges.` },
+                { id: "fault", label: "Fault / Extreme Condition", detail: `Under abnormal thermal, aerodynamic, or grid-fault events, ${t} relies on protective derating, islanding logic, or redundancy to prevent cascading trip-offs inside ${cat} infrastructure.` }
             ];
         }
         return [
-            {
-                id: "grid",
-                label: "Big Power Grid",
-                detail: `In large power grids, ${t} helps supply clean electricity to entire cities while keeping ${cat} power steady and dependable.`
-            },
-            {
-                id: "micro",
-                label: "Homes & Schools",
-                detail: `On a smaller scale, ${t} supports local buildings and communities by turning natural energy into safe, everyday power with less waste.`
-            },
-            {
-                id: "fault",
-                label: "Storms & Peak Use",
-                detail: `When weather shifts or everyone turns on appliances at once, ${t} works with safety controls so ${cat} systems stay reliable.`
-            }
+            { id: "grid", label: "Big Power Grid", detail: `In large power grids, ${t} helps supply clean electricity to entire cities while keeping ${cat} power steady and dependable.` },
+            { id: "micro", label: "Homes & Schools", detail: `On a smaller scale, ${t} supports local buildings and communities by turning natural energy into safe, everyday power with less waste.` },
+            { id: "fault", label: "Storms & Peak Use", detail: `When weather shifts or everyone turns on appliances at once, ${t} works with safety controls so ${cat} systems stay reliable.` }
         ];
     }
 
@@ -262,22 +428,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const sameHallTerms = (allTerms || []).filter(t => t.category === term.category && t.term !== term.term).map(t => t.term);
         const otherHallTerms = (allTerms || []).filter(t => t.category !== term.category).map(t => t.term);
         const outlier = otherHallTerms[term.term.length % Math.max(1, otherHallTerms.length)] || `${wrongHall} Regulation`;
-        const inGroup = [
-            term.term,
-            sameHallTerms[0] || `${term.category} Efficiency`,
-            sameHallTerms[1] || `${term.category} Output`
-        ];
-        const options = [
-            { label: outlier, correct: true },
-            ...inGroup.map(x => ({ label: x, correct: false }))
-        ].sort(() => Math.random() - 0.5);
+        const inGroup = [term.term, sameHallTerms[0] || `${term.category} Efficiency`, sameHallTerms[1] || `${term.category} Output`];
+        const options = [{ label: outlier, correct: true }, ...inGroup.map(x => ({ label: x, correct: false }))].sort(() => Math.random() - 0.5);
         const prompt = isPro
             ? `E. Odd One Out (Domain Classification): Which item does NOT belong in the ${term.category} subsystem group alongside ${term.term}?`
             : `E. Odd One Out: Which of these does NOT fit with ${term.term} in ${term.category}?`;
         return { prompt, options, outlier };
     }
 
-    // --- Intricate Badge Vault Definitions (Per-Profile) ---
+    // --- Intricate Badge Vault Definitions (Per-Profile + Cross-History Global Perks) ---
     const CATEGORY_BADGES = {
         "Solar": { name: "Helios Warden", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="10" fill="#d9a441" stroke="#4a3515" stroke-width="2"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5" stroke="#855b1e" stroke-width="2.4" stroke-linecap="round"/></svg>` },
         "Wind": { name: "Zephyr Architect", icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="4" fill="#1D3A2D"/><path d="M24 20 L20 6 L28 10 Z M27 26 L41 32 L34 38 Z M21 26 L7 32 L14 38 Z" fill="#6b9484" stroke="#1D3A2D" stroke-width="1.6"/></svg>` },
@@ -292,25 +451,109 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function computeEarnedBadges() {
         const mastery = getMasteryMap();
+        const quizzes = getQuizHistory();
         const finishedNames = Object.keys(mastery).filter(k => mastery[k]?.finished);
         const finishedCount = finishedNames.length;
         const perfectCount = Object.values(mastery).filter(m => m && m.score === m.total && m.total >= 6).length;
-        const badges = [];
-
-        badges.push({ id: "spark", name: "First Spark", desc: "Finish 1 folio", unlocked: finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><polygon points="24,4 30,18 44,24 30,30 24,44 18,30 4,24 18,18" fill="#d9a441" stroke="#4a3515" stroke-width="1.8"/></svg>` });
-        badges.push({ id: "apprentice", name: "Apprentice", desc: "Finish 5 folios", unlocked: finishedCount >= 5, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#6b9484" stroke="#1D3A2D" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">V</text></svg>` });
-        badges.push({ id: "journeyman", name: "Journeyman", desc: "Finish 15 folios", unlocked: finishedCount >= 15, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#853A2B" stroke="#3a1710" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="bold" fill="#f4e6c9">XV</text></svg>` });
-        badges.push({ id: "perfectionist", name: "Perfectionist", desc: "Score 6/6 on 3 folios", unlocked: perfectCount >= 3, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><path d="M24 6l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z" fill="#c9963b" stroke="#4a3515" stroke-width="1.8"/></svg>` });
-        badges.push({ id: "polyglot", name: "Polyglot Scholar", desc: "Study in another language", unlocked: currentLang !== "en" && finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#dce7ec" stroke="#284d57" stroke-width="2"/><path d="M8 24h32M24 8c6 6 6 26 0 32M24 8c-6 6-6 26 0 32" fill="none" stroke="#284d57" stroke-width="1.6"/></svg>` });
-
+        const maxPerfectQ = quizzes.reduce((mx, q) => (q && q.total > 0 && q.score === q.total) ? Math.max(mx, q.total) : mx, 0);
+        const perks = loadGlobalPerks();
         const catalog = fullCatalogTerms.length ? fullCatalogTerms : allTerms;
+
+        let completedCats = 0;
+        const catBadges = [];
         Object.entries(CATEGORY_BADGES).forEach(([cat, meta]) => {
             const catTerms = catalog.filter(t => t.category === cat);
             const doneInCat = catTerms.filter(t => mastery[t.term]?.finished).length;
             const unlocked = catTerms.length > 0 && doneInCat >= catTerms.length;
-            badges.push({ id: `cat_${cat}`, name: meta.name, desc: `${cat} (${doneInCat}/${catTerms.length || "?"})`, unlocked, icon: meta.icon });
+            if (unlocked) {
+                completedCats++;
+                const themeMeta = CATEGORY_THEMES[cat];
+                if (themeMeta && !perks.unlockedThemes.includes(themeMeta.id)) {
+                    perks.unlockedThemes.push(themeMeta.id);
+                }
+            }
+            const themeMeta = CATEGORY_THEMES[cat];
+            catBadges.push({
+                id: `cat_${cat}`,
+                name: meta.name,
+                desc: `Complete ${cat} (${doneInCat}/${catTerms.length || "?"})`,
+                perk: themeMeta ? `Theme: ${themeMeta.label}` : "",
+                unlocked,
+                icon: meta.icon
+            });
         });
+
+        const totalTarget = Math.max(365, catalog.length || 365);
+        const halfCatsUnlocked = completedCats >= 5 || perks.halfCatsUnlocked;
+        const all365Unlocked = finishedCount >= totalTarget || perks.all365Unlocked;
+        const effectiveMaxPerfect = Math.max(maxPerfectQ, perks.maxPerfectChallenge || 0);
+        const sovereignUnlocked = (all365Unlocked && effectiveMaxPerfect >= totalTarget) || perks.sovereignUnlocked;
+
+        if (halfCatsUnlocked) perks.halfCatsUnlocked = true;
+        if (all365Unlocked) perks.all365Unlocked = true;
+        if (effectiveMaxPerfect > (perks.maxPerfectChallenge || 0)) perks.maxPerfectChallenge = effectiveMaxPerfect;
+        if (sovereignUnlocked) perks.sovereignUnlocked = true;
+        saveGlobalPerks(perks);
+
+        const badges = [
+            { id: "spark", name: "First Spark", desc: "Finish 1 folio", unlocked: finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><polygon points="24,4 30,18 44,24 30,30 24,44 18,30 4,24 18,18" fill="#d9a441" stroke="#4a3515" stroke-width="1.8"/></svg>` },
+            { id: "apprentice", name: "Apprentice", desc: "Finish 5 folios", unlocked: finishedCount >= 5, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#6b9484" stroke="#1D3A2D" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff">V</text></svg>` },
+            { id: "journeyman", name: "Journeyman", desc: "Finish 15 folios", unlocked: finishedCount >= 15, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#853A2B" stroke="#3a1710" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="bold" fill="#f4e6c9">XV</text></svg>` },
+            { id: "perfectionist", name: "Perfectionist", desc: "Score 6/6 on 3 folios", unlocked: perfectCount >= 3, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><path d="M24 6l6 12 13 2-9 9 2 13-12-6-12 6 2-13-9-9 13-2z" fill="#c9963b" stroke="#4a3515" stroke-width="1.8"/></svg>` },
+            { id: "polyglot", name: "Polyglot Scholar", desc: "Study in another language", unlocked: currentLang !== "en" && finishedCount >= 1, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#dce7ec" stroke="#284d57" stroke-width="2"/><path d="M8 24h32M24 8c6 6 6 26 0 32M24 8c-6 6-6 26 0 32" fill="none" stroke="#284d57" stroke-width="1.6"/></svg>` },
+            { id: "half_cats", name: "Polymath of Halls", desc: `Complete 5 of 9 Halls (${completedCats}/5)`, perk: "Cross-History Perk", unlocked: halfCatsUnlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><polygon points="24,4 42,14 42,34 24,44 6,34 6,14" fill="#9C7A4C" stroke="#3a2e20" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">5/9</text></svg>` },
+            { id: "chal_5", name: "Sharp Mind", desc: "100% on a 5+ Q Challenge", unlocked: effectiveMaxPerfect >= 5, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#4f7c6b" stroke="#1D3A2D" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">5✓</text></svg>` },
+            { id: "chal_25", name: "Challenge Veteran", desc: "100% on a 25+ Q Challenge", unlocked: effectiveMaxPerfect >= 25, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#7a4f2d" stroke="#3a2110" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="#fff">25✓</text></svg>` },
+            { id: "chal_183", name: "Half-Lexicon Master", desc: "100% on a 183+ Q Challenge", unlocked: effectiveMaxPerfect >= 183, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="16" fill="#4f3d6e" stroke="#231936" stroke-width="2"/><text x="24" y="29" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">183✓</text></svg>` },
+            { id: "chal_365", name: "Challenge Legend", desc: `100% on ${totalTarget} Q Challenge`, unlocked: effectiveMaxPerfect >= totalTarget, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#853A2B" stroke="#d4af37" stroke-width="2.4"/><text x="24" y="29" text-anchor="middle" font-size="11" font-weight="bold" fill="#f7e6b5">365✓</text></svg>` },
+            { id: "all_365", name: "Grandmaster of the Grid", desc: `Finish all ${totalTarget} cards (${finishedCount}/${totalTarget})`, perk: "Cross-History Status", unlocked: all365Unlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="17" fill="#1D3A2D" stroke="#d4af37" stroke-width="2.4"/><text x="24" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="#f7e6b5">365</text></svg>` },
+            { id: "sovereign_365", name: "Sovereign of Volt & Verse", desc: `365 cards + 365/365 Challenge`, perk: "Obsidian Gold Theme & Crest", isSovereign: true, unlocked: sovereignUnlocked, icon: `<svg viewBox="0 0 48 48" width="40" height="40"><circle cx="24" cy="24" r="19" fill="#171d19" stroke="#d4af37" stroke-width="2.6"/><polygon points="24,8 29,19 41,20 32,28 35,40 24,33 13,40 16,28 7,20 19,19" fill="#d4af37"/></svg>` },
+            ...catBadges
+        ];
+
+        // Trigger seamless toast notifications for newly unlocked badges
+        const seen = loadSeenBadges();
+        let changed = false;
+        badges.forEach(b => {
+            if (b.unlocked && !seen.includes(b.id)) {
+                seen.push(b.id);
+                changed = true;
+                showAchievementToast(b);
+            }
+        });
+        if (changed) {
+            saveSeenBadges(seen);
+            syncUnlockedThemeOptions();
+        }
         return badges;
+    }
+
+    // --- Dynamically add unlocked Cross-History Themes to Settings <select id="setTheme"> ---
+    function syncUnlockedThemeOptions() {
+        const perks = loadGlobalPerks();
+        document.body.classList.toggle("has-sovereign-perk", Boolean(perks.sovereignUnlocked));
+
+        const sel = document.getElementById("setTheme");
+        if (!sel) return;
+
+        Object.values(CATEGORY_THEMES).forEach(t => {
+            const exists = sel.querySelector(`option[value="${t.id}"]`);
+            if (perks.unlockedThemes.includes(t.id) && !exists) {
+                const opt = document.createElement("option");
+                opt.value = t.id;
+                opt.textContent = `✦ ${t.label}`;
+                opt.dataset.origText = opt.textContent;
+                sel.appendChild(opt);
+            }
+        });
+
+        if (perks.sovereignUnlocked && !sel.querySelector('option[value="sovereign"]')) {
+            const opt = document.createElement("option");
+            opt.value = "sovereign";
+            opt.textContent = "👑 Sovereign Obsidian & Gold";
+            opt.dataset.origText = opt.textContent;
+            sel.appendChild(opt);
+        }
     }
 
     // --- Multi-Profile History Store (Switchable Histories + Algorithm + Badges/Mastery) ---
@@ -362,6 +605,7 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         saveProfiles(profiles);
         refreshVisibleCardBadges();
+        computeEarnedBadges(); // Check for newly unlocked badges immediately
     };
     const saveHistory = (term, category) => {
         const profiles = loadProfiles();
@@ -378,6 +622,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const p = profiles.find(x => x.id === id) || profiles[0];
         p.quizzes = [entry, ...(p.quizzes || [])].slice(0, 30);
         saveProfiles(profiles);
+        computeEarnedBadges(); // Check challenge badges immediately
     };
 
     const STATUS_LABELS = {
@@ -438,7 +683,7 @@ document.addEventListener("DOMContentLoaded", () => {
         bar.id = "vvProgressFilterBar";
         bar.className = "d-flex flex-wrap align-items-center gap-2 mb-3";
         bar.innerHTML = ["all", "unread", "read", "finished"].map(k =>
-            `<button type="button" class="vv-nav-btn py-1 px-2 small vv-prog-filter ${k === "all" ? "active" : ""}" data-prog="${k}">${getStatusLabel(k)}</button>`
+            `<button type="button" class="vv-nav-btn py-1 px-2 small vv-prog-filter${k === "all" ? " active" : ""}" data-prog="${k}">${getStatusLabel(k)}</button>`
         ).join("");
         anchor.insertBefore(bar, recommendationsGrid);
         bar.querySelectorAll(".vv-prog-filter").forEach(btn => {
@@ -520,22 +765,55 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const tr = async (text) => currentLang === "en" ? text : await translateText(text, currentLang, "en");
 
-    document.querySelectorAll("[data-i18n]").forEach(el => { el.dataset.origText = el.textContent.trim(); });
+    // Tag key static UI texts (Footer, Hero, History controls) for translation automatically
+    function tagExtraTranslatableNodes() {
+        const candidates = [
+            "Est. 2026 · Library of Sustainable Energy",
+            "The Illuminated Sustainable Energy Lexicon",
+            "Active History Profile (switches recommendations & quizzes):",
+            "Crafted by Baja",
+            "+ New"
+        ];
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
+        while (walker.nextNode()) {
+            const el = walker.currentNode;
+            if (["SCRIPT", "STYLE", "OPTION", "INPUT", "TEXTAREA"].includes(el.tagName)) continue;
+            if (el.children.length > 0) continue;
+            const txt = (el.textContent || "").trim();
+            if (!txt) continue;
+            if (candidates.some(c => txt.toLowerCase() === c.toLowerCase()) || /crafted by baja/i.test(txt)) {
+                if (!el.hasAttribute("data-i18n")) {
+                    el.setAttribute("data-i18n", "");
+                    el.dataset.origText = txt;
+                }
+            }
+        }
+        // Also ensure #newProfileBtn is tagged
+        const npBtn = document.getElementById("newProfileBtn");
+        if (npBtn && !npBtn.dataset.origText) {
+            npBtn.setAttribute("data-i18n", "");
+            npBtn.dataset.origText = npBtn.textContent.trim();
+        }
+    }
+    tagExtraTranslatableNodes();
+
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+        if (!el.dataset.origText) el.dataset.origText = el.textContent.trim();
+    });
     if (searchInput) searchInput.dataset.origPlaceholder = searchInput.placeholder;
 
     async function translateAllUI() {
         const nodes = Array.from(document.querySelectorAll("[data-i18n]"));
         if (currentLang === "en") {
-            nodes.forEach(el => el.textContent = el.dataset.origText);
+            nodes.forEach(el => { if (el.dataset.origText) el.textContent = el.dataset.origText; });
             if (searchInput) searchInput.placeholder = searchInput.dataset.origPlaceholder;
         } else {
             if (searchInput) searchInput.placeholder = await translateText(searchInput.dataset.origPlaceholder, currentLang, "en");
             await Promise.all(nodes.map(async el => {
-                el.textContent = await translateText(el.dataset.origText, currentLang, "en");
+                if (el.dataset.origText) el.textContent = await translateText(el.dataset.origText, currentLang, "en");
             }));
         }
 
-        // Translate Settings Theme & Timer <select> options
         const selectIds = ["setTheme", "setQuizSeconds"];
         for (const id of selectIds) {
             const sel = document.getElementById(id);
@@ -548,7 +826,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }));
         }
 
-        // Translate Export buttons (JSON / Excel / CSV / PDF)
         const exportIds = ["vv-export-json", "vv-export-csv", "vv-export-xlsx", "vv-export-pdf"];
         await Promise.all(exportIds.map(async id => {
             const btn = document.getElementById(id);
@@ -609,6 +886,7 @@ document.addEventListener("DOMContentLoaded", () => {
         await translateCardElements(document);
         if (currentTerm && document.getElementById("termModal")?.classList.contains("show")) openTerm(currentTerm);
         if (document.getElementById("flashcardModal")?.classList.contains("show")) renderFc();
+        if (document.getElementById("historyModal")?.classList.contains("show")) renderHistoryModal();
     });
 
     // --- Settings ---
@@ -616,6 +894,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try { settings = { ...settings, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}") }; } catch { }
 
     function applySettings() {
+        syncUnlockedThemeOptions();
         document.documentElement.style.setProperty("--vv-base-size", `${settings.fontSize}px`);
         document.documentElement.style.setProperty("--vv-line-height", settings.lineHeight);
         const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
@@ -626,9 +905,17 @@ document.addEventListener("DOMContentLoaded", () => {
         setVal("setTheme", settings.theme); setVal("setQuizSeconds", settings.quizSeconds);
         setChk("setParticles", settings.particles); setChk("setMotion", settings.motion);
         setChk("setOrnaments", settings.ornaments); setChk("setHighContrast", settings.highContrast); setChk("setCleanFont", settings.cleanFont);
-        document.body.classList.remove("theme-linen", "theme-archive", "no-motion", "no-ornaments", "high-contrast", "clean-font");
+
+        const allCatClasses = Object.values(CATEGORY_THEMES).map(t => t.className);
+        document.body.classList.remove("theme-linen", "theme-archive", "theme-sovereign", "no-motion", "no-ornaments", "high-contrast", "clean-font", ...allCatClasses);
         if (settings.theme === "linen") document.body.classList.add("theme-linen");
         if (settings.theme === "archive") document.body.classList.add("theme-archive");
+        if (settings.theme === "sovereign" && loadGlobalPerks().sovereignUnlocked) document.body.classList.add("theme-sovereign");
+        const matchedCat = Object.values(CATEGORY_THEMES).find(t => t.id === settings.theme);
+        if (matchedCat && loadGlobalPerks().unlockedThemes.includes(matchedCat.id)) {
+            document.body.classList.add(matchedCat.className);
+        }
+
         if (!settings.motion) document.body.classList.add("no-motion");
         if (!settings.ornaments) document.body.classList.add("no-ornaments");
         if (settings.highContrast) document.body.classList.add("high-contrast");
@@ -639,7 +926,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     applySettings();
 
-    on("vv-open-settings", "click", () => settingsModal.show());
+    on("vv-open-settings", "click", () => { syncUnlockedThemeOptions(); settingsModal.show(); });
     on("setFontSize", "input", e => { settings.fontSize = +e.target.value; applySettings(); });
     on("setLineHeight", "input", e => { settings.lineHeight = +e.target.value; applySettings(); });
     on("setTheme", "change", e => { settings.theme = e.target.value; applySettings(); });
@@ -687,11 +974,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }));
 
         const ink = (a) => {
-            const isDark = document.body.classList.contains("theme-archive");
-            return isDark ? `rgba(201, 164, 107, ${a})` : `rgba(46, 39, 29, ${a})`;
+            const isDark = document.body.classList.contains("theme-archive") || document.body.classList.contains("theme-sovereign");
+            return isDark ? `rgba(212, 175, 55, ${a})` : `rgba(46, 39, 29, ${a})`;
         };
         const sageInk = (a) => {
-            const isDark = document.body.classList.contains("theme-archive");
+            const isDark = document.body.classList.contains("theme-archive") || document.body.classList.contains("theme-sovereign");
             return isDark ? `rgba(157, 196, 169, ${a})` : `rgba(29, 58, 45, ${a})`;
         };
 
@@ -877,22 +1164,27 @@ document.addEventListener("DOMContentLoaded", () => {
             pin.classList.add("active");
             const data = await VVEngine.search("", pin.dataset.atlasHall);
             const hdr = document.getElementById("atlasResultsHeader");
-            if (hdr) hdr.textContent = `${pin.textContent} (${data.length} folios)`;
+            if (hdr) hdr.textContent = `${pin.dataset.atlasHall} (${data.length} folios)`;
             const grid = document.getElementById("atlasResultsGrid");
             if (grid) { renderGrid(grid, data, true, true); await translateCardElements(grid); }
         });
     });
 
-    // --- History Modal & Profile Switching (with Full Live Translation & Per-Profile Badge Vault) ---
+    // --- History Modal & Profile Switching (Full Live Translation + Badge Vault + Stylized Popups) ---
     async function renderHistoryModal() {
         const profiles = loadProfiles();
         const activeId = getActiveProfileId();
         const selectEl = document.getElementById("historyProfileSelect");
-        const [tFoliosWord, tQuizzesWord] = await Promise.all([tr("folios"), tr("quizzes")]);
+        const [tFoliosWord, tQuizzesWord, tNewBtnTxt] = await Promise.all([
+            tr("folios"), tr("quizzes"), tr("+ New")
+        ]);
+        const newBtn = document.getElementById("newProfileBtn");
+        if (newBtn) newBtn.textContent = tNewBtnTxt;
+
         if (selectEl) {
             const optHtmls = await Promise.all(profiles.map(async p => {
                 const tName = await tr(p.name);
-                return `<option value="${p.id}" ${p.id === activeId ? "selected" : ""}>${tName} (${(p.history || []).length} ${tFoliosWord}, ${(p.quizzes || []).length} ${tQuizzesWord})</option>`;
+                return `<option value="${p.id}"${p.id === activeId ? " selected" : ""}>${tName} (${(p.history || []).length} ${tFoliosWord}, ${(p.quizzes || []).length} ${tQuizzesWord})</option>`;
             }));
             selectEl.innerHTML = optHtmls.join("");
         }
@@ -923,7 +1215,8 @@ document.addEventListener("DOMContentLoaded", () => {
             Promise.all(badges.map(async b => ({
                 ...b,
                 tName: await tr(b.name),
-                tDesc: await tr(b.desc)
+                tDesc: await tr(b.desc),
+                tPerk: b.perk ? await tr(b.perk) : ""
             })))
         ]);
 
@@ -933,11 +1226,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="small text-muted">${unlockedCount}/${badges.length} ${tUnlockedLbl}</span>
             </div>
             <div class="row g-2">
-                ${tBadgesTranslated.map(b => `<div class="col-4 col-sm-3 col-md-2">
-                    <div class="vv-badge-card ${b.unlocked ? "unlocked" : "locked"}" title="${b.tDesc}">
+                ${tBadgesTranslated.map(b => `<div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                    <div class="vv-badge-card ${b.unlocked ? "unlocked" : "locked"}${b.isSovereign ? " sovereign" : ""}" title="${b.tDesc}">
                         <div class="mb-1">${b.icon}</div>
                         <div class="fw-bold" style="font-size:0.68rem;line-height:1.15;">${b.tName}</div>
-                        <div class="text-muted" style="font-size:0.6rem;">${b.tDesc}</div>
+                        <div class="text-muted" style="font-size:0.58rem;margin-top:2px;">${b.tDesc}</div>
+                        ${b.tPerk ? `<div class="vv-badge-perk-tag">✦ ${b.tPerk}</div>` : ""}
                     </div>
                 </div>`).join("")}
             </div>
@@ -946,12 +1240,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const readingHtml = list.length
             ? (await Promise.all(list.map(async (h, i) => {
                 const m = getCardMastery(h.query);
-                const mBadge = m ? `<span class="badge ms-1" style="background:rgba(29,58,45,0.12);color:#1D3A2D;border:1px solid rgba(29,58,45,0.3);font-size:0.7rem;">${m.finished ? "★ " : ""}${m.score}/${m.total}</span>` : "";
+                const mBadge = m ? `<span class="badge ms-1" style="background:rgba(29,58,45,0.12);color:#1D3A2D;border:1px solid rgba(29,58,45,0.3);font-size:0.7rem;">${m.score}/${m.total}</span>` : "";
                 const [tQuery, tCat] = await Promise.all([tr(h.query), tr(h.category)]);
                 return `<div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--vv-surface-soft);border:1px solid var(--vv-border);">
                 <div><strong>${formatMathText(tQuery)}</strong>${mBadge}<div class="small text-muted">${tCat} · ${new Date(h.timestamp).toLocaleString()}</div></div>
                 <div class="d-flex gap-1">
-                    <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal')).hide();">${tOpenLbl}</button>
+                    <button class="vv-nav-btn py-1 px-2" onclick="document.getElementById('searchInput').value='${h.query.replace(/'/g, "\\'")}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('historyModal'))?.hide();">${tOpenLbl}</button>
                     <button class="btn btn-sm btn-outline-danger py-1 px-2 del-hist-btn" data-idx="${i}" title="Remove item">×</button>
                 </div>
               </div>`;
@@ -975,16 +1269,23 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                 </div>
                 <div class="small mt-2 d-none qrev-panel" id="qrev-${i}">
-                    ${tItems.map((it, k) => `<div class="border-top pt-1 mt-1"><strong>Q${k + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.tPrompt}<br><span class="text-muted">${tYoursLbl}: ${it.tChosen} · ${tKeyLbl}: ${it.tAnswer}</span></div>`).join("")}
+                    ${tItems.map((it, k) => `<div class="border-top pt-1 mt-1"><strong>Q${k + 1} (${it.correct ? "✓" : "✗"}):</strong> ${formatMathText(it.tPrompt)} <span class="text-muted">— ${tYoursLbl}: ${it.tChosen} · ${tKeyLbl}: ${it.tAnswer}</span></div>`).join("")}
                 </div>
               </div>`;
             }))).join("")
             : `<p class="text-muted small py-2 mb-0">${tNoChal}</p>`;
 
-        container.innerHTML = `${badgeGridHtml}<h6 class="fw-bold mb-2">${tTrailTitle}</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">${tChalTitle}</h6>${challengeHtml}`;
+        container.innerHTML = `${badgeGridHtml}<h6 class="fw-bold mb-2">📖 ${tTrailTitle}</h6>${readingHtml}<hr><h6 class="fw-bold mb-2">⚡ ${tChalTitle}</h6>${challengeHtml}`;
 
         container.querySelectorAll(".del-hist-btn").forEach(btn => btn.onclick = async () => {
-            if (!confirm(await tr("Remove this entry from this profile?"))) return;
+            const ok = await vvDialog({
+                title: "Remove Entry",
+                message: "Remove this entry from this profile?",
+                mode: "confirm",
+                okText: "Remove",
+                cancelText: "Cancel"
+            });
+            if (!ok) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) {
                 const removed = p.history.splice(+btn.dataset.idx, 1)[0];
@@ -993,7 +1294,14 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
         container.querySelectorAll(".del-qhist-btn").forEach(btn => btn.onclick = async () => {
-            if (!confirm(await tr("Delete this challenge record and its review?"))) return;
+            const ok = await vvDialog({
+                title: "Delete Challenge",
+                message: "Delete this challenge record and its review?",
+                mode: "confirm",
+                okText: "Delete",
+                cancelText: "Cancel"
+            });
+            if (!ok) return;
             const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
             if (p) { p.quizzes.splice(+btn.dataset.idx, 1); saveProfiles(profs); renderHistoryModal(); }
         });
@@ -1016,7 +1324,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     on("newProfileBtn", "click", async () => {
         const profiles = loadProfiles();
-        const name = prompt(await tr("Name this new history profile:"), `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`);
+        const name = await vvDialog({
+            title: "New History Profile",
+            message: "Name this new history profile:",
+            mode: "prompt",
+            defaultValue: `History ${profiles.length + 1} (${new Date().toLocaleDateString()})`,
+            okText: "Create",
+            cancelText: "Cancel"
+        });
         if (!name) return;
         const id = `p_${Date.now()}`;
         profiles.push({ id, name: name.trim(), createdAt: new Date().toISOString(), history: [], quizzes: [], mastery: {} });
@@ -1028,10 +1343,20 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     on("deleteProfileBtn", "click", async () => {
         const profiles = loadProfiles();
-        if (profiles.length <= 1) { alert(await tr("You must keep at least one history profile.")); return; }
+        if (profiles.length <= 1) {
+            await vvDialog({ title: "Notice", message: "You must keep at least one history profile.", mode: "alert", okText: "OK" });
+            return;
+        }
         const activeId = getActiveProfileId();
         const p = profiles.find(x => x.id === activeId);
-        if (!confirm(await tr(`Permanently delete "${p?.name}" and all its history & quizzes?`))) return;
+        const ok = await vvDialog({
+            title: "Delete Profile",
+            message: `Permanently delete "${p?.name}" and all its history & quizzes?`,
+            mode: "confirm",
+            okText: "Delete",
+            cancelText: "Cancel"
+        });
+        if (!ok) return;
         const next = profiles.filter(x => x.id !== activeId);
         saveProfiles(next);
         localStorage.setItem(ACTIVE_PROFILE_KEY, next[0].id);
@@ -1040,16 +1365,21 @@ document.addEventListener("DOMContentLoaded", () => {
         refreshVisibleCardBadges();
     });
 
-    const clearConfirmBar = document.getElementById("clearConfirmBar");
     const clearHistoryBtn = document.getElementById("clearHistoryBtn");
-    on("clearHistoryBtn", "click", () => { clearHistoryBtn?.classList.add("d-none"); clearConfirmBar?.classList.remove("d-none"); clearConfirmBar?.classList.add("d-flex"); });
-    on("confirmClearNo", "click", () => { clearConfirmBar?.classList.add("d-none"); clearHistoryBtn?.classList.remove("d-none"); });
-    on("confirmClearYes", "click", () => {
+    on("clearHistoryBtn", "click", async () => {
+        const ok = await vvDialog({
+            title: "Clear All History",
+            message: "Clear all reading trail entries, quizzes, and mastery scores in this profile? (Global unlocked themes & Sovereign perks stay saved.)",
+            mode: "confirm",
+            okText: "Clear All",
+            cancelText: "Cancel"
+        });
+        if (!ok) return;
         const profs = loadProfiles(); const p = profs.find(x => x.id === getActiveProfileId());
         if (p) { p.history = []; p.quizzes = []; p.mastery = {}; saveProfiles(profs); }
         loadRecs();
         refreshVisibleCardBadges();
-        historyModal.hide();
+        renderHistoryModal();
     });
 
     // --- Custom Hall Dropdown ---
@@ -1086,7 +1416,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div class="vv-card-body">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <h5 class="vv-card-title mb-0">${formatMathText(term.term)}</h5>
-                    <span class="tier-badge tier-${tier.toLowerCase()} flex-shrink-0">${getTierLabel(tier)}</span>
+                    <span class="tier-badge tier-${tier.toLowerCase()}">${getTierLabel(tier)}</span>
                 </div>
                 <p class="small mb-2">${formatMathText(body)}</p>
                 <div class="d-flex flex-wrap align-items-center gap-2">
@@ -1252,7 +1582,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const symbols = (term.formulaSymbols || []).map(s => `<div class="vv-var-chip" data-tr>${formatMathText(s)}</div>`).join("");
         const relLinks = (term.relatedTermIds || []).map(id => {
             const label = id.replace(/-/g, " ");
-            return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('termModal')).hide();">${label}</button>`;
+            return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();">${label}</button>`;
         }).join("");
         const isPro = currentLevel === "Professional";
         const noteKey = `${term.term}__${currentLevel}`;
@@ -1268,22 +1598,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const allHalls = ["Solar", "Wind", "Grid Storage", "Hydrogen", "Policy & Economics", "Geothermal", "Hydro & Marine", "Nuclear & Fusion", "Grid Physics"];
         const wrongHalls = allHalls.filter(h => h !== term.category).sort(() => Math.random() - 0.5).slice(0, 3);
-        const mcqChoices = [
-            { label: term.category, correct: true },
-            ...wrongHalls.map(h => ({ label: h, correct: false }))
-        ].sort(() => Math.random() - 0.5);
+        const mcqChoices = [{ label: term.category, correct: true }, ...wrongHalls.map(h => ({ label: h, correct: false }))].sort(() => Math.random() - 0.5);
 
         const conceptQ = buildConceptualMCQ(term, isPro);
         const scenarios = buildScenariosForCard(term, isPro);
         const oddOneQ = buildOddOneOut(term, allHalls, isPro);
 
         const q3Prompt = isPro
-            ? (term.realWorldMetric
-                ? `Cite or interpret the engineering benchmark or constraint relevant to ${term.term} (e.g., efficiency, limit, or cost metric).`
-                : `Identify a specific engineering trade-off or deployment constraint for ${term.term} in ${term.category}.`)
-            : (term.realLifeApplication
-                ? `Give one real-world place or device where ${term.term} is used today.`
-                : `How does ${term.term} help make ${term.category} cleaner or more reliable?`);
+            ? (term.realWorldMetric ? `Cite or interpret the engineering benchmark or constraint relevant to ${term.term} (e.g., efficiency, limit, or cost metric).` : `Identify a specific engineering trade-off or deployment constraint for ${term.term} in ${term.category}.`)
+            : (term.realLifeApplication ? `Give one real-world place or device where ${term.term} is used today.` : `How does ${term.term} help make ${term.category} cleaner or more reliable?`);
 
         const matchHallChoices = [term.category, ...wrongHalls.slice(0, 2)].sort(() => Math.random() - 0.5);
         const matchTierChoices = ["Beginner", "Intermediate", "Hard", "Geek"];
@@ -1332,26 +1655,15 @@ document.addEventListener("DOMContentLoaded", () => {
             if (isPro && Number.isFinite(computedTarget)) {
                 const missingIdx = term.term.length % inputs.length;
                 const missingInp = inputs[missingIdx];
-                const givenDesc = inputs
-                    .filter((_, idx) => idx !== missingIdx)
-                    .map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`)
-                    .join(", ");
+                const givenDesc = inputs.filter((_, idx) => idx !== missingIdx).map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`).join(", ");
                 calcChallenge = {
-                    mode: "inverse",
-                    expected: customVals[missingInp.id],
-                    unit: missingInp.unit,
-                    label: formatMathText(missingInp.label),
+                    mode: "inverse", expected: customVals[missingInp.id], unit: missingInp.unit, label: formatMathText(missingInp.label),
                     promptHtml: `D. Calculation Check (Missing Variable): Given ${targetLabelHtml} = ${computedTarget.toFixed(2)} ${term.sim.targetUnit}${givenDesc ? ` and ${givenDesc}` : ""}, solve for ${formatMathText(missingInp.label)} (${missingInp.unit}).`
                 };
             } else {
-                const givenDesc = inputs
-                    .map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`)
-                    .join(", ");
+                const givenDesc = inputs.map(inp => `${formatMathText(inp.label)} = ${customVals[inp.id]} ${inp.unit}`).join(", ");
                 calcChallenge = {
-                    mode: "forward",
-                    expected: computedTarget,
-                    unit: term.sim.targetUnit,
-                    label: targetLabelHtml,
+                    mode: "forward", expected: computedTarget, unit: term.sim.targetUnit, label: targetLabelHtml,
                     promptHtml: `D. Calculation Check: Plug in ${givenDesc}. What is ${targetLabelHtml} (${term.sim.targetUnit})?`
                 };
             }
@@ -1408,7 +1720,7 @@ document.addEventListener("DOMContentLoaded", () => {
             ${sec2Html}
             <div id="sec-deepdive" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>III. In-Depth Analysis & Engineering Context</h5>
-                <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade ${term.category} architectures via materials optimization and grid-code standardization.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
+                <p class="mb-2"><strong data-tr>Historical Evolution:</strong> <span data-tr>${isPro ? `${term.term} progressed from lab prototypes to utility-grade ${term.category} standards over recent decades.` : `${term.term} started as a small experimental idea and grew rapidly as clean energy became cheaper worldwide.`}</span></p>
                 <p class="mb-2"><strong data-tr>Step-by-Step Mechanism:</strong> <span data-tr>${isPro ? `Primary energy capture feeds conditioning and control layers; thermal, aerodynamic, or electrochemical losses are minimized to preserve capacity factor.` : `First it captures natural energy, then converts it into usable electricity or heat, and finally delivers it safely to homes and businesses.`}</span></p>
                 <p class="mb-0"><strong data-tr>Key Trade-offs:</strong> <span data-tr>${isPro ? `CAPEX, siting bottlenecks, intermittency compensation, and lifecycle degradation must be weighed against LCOE and avoided carbon intensity.` : `It balances upfront building costs, weather or location limits, and maintenance—while keeping pollution near zero.`}</span></p>
             </div>
@@ -1416,7 +1728,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <h5 class="vv-serif fw-bold mb-2" data-tr>IV. Interactive Field Scenarios & Operating Modes</h5>
                 <p class="small text-muted mb-2" data-tr>Switch contexts to explore how ${term.term} behaves in different real-world environments:</p>
                 <div class="d-flex flex-wrap gap-2 mb-2">
-                    ${scenarios.map((sc, i) => `<button type="button" class="vv-nav-btn vv-scen-btn ${i === 0 ? "active" : ""}" data-detail="${sc.detail}" data-tr>${sc.label}</button>`).join("")}
+                    ${scenarios.map((sc, i) => `<button type="button" class="vv-nav-btn vv-scen-btn${i === 0 ? " active" : ""}" data-detail="${sc.detail}" data-tr>${sc.label}</button>`).join("")}
                 </div>
                 <div id="scenarioDetailOut" class="small p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;" data-tr>${scenarios[0].detail}</div>
             </div>
@@ -1520,11 +1832,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("a", isOk);
                 if (isOk) {
-                    const msg = await tr(`✓ Correct — ${term.category}.`);
-                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-success">${await tr(`✓ Correct — ${term.category}.`)}</span>`;
                 } else {
-                    const msg = await tr("Not quite — check the folio header hall.");
-                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                    panel.querySelector("#mcqFeedback").innerHTML = `<span class="text-danger">${await tr("Not quite — check the folio header hall.")}</span>`;
                 }
             });
         });
@@ -1534,11 +1844,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("b", isOk);
                 if (isOk) {
-                    const msg = await tr("✓ Spot on! That captures its core role.");
-                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-success">${await tr("✓ Spot on! That captures its core role.")}</span>`;
                 } else {
-                    const msg = await tr(`Not quite — consider how ${term.term} improves ${term.category} efficiency or reliability.`);
-                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — consider how ${term.term} improves ${term.category} efficiency or reliability.`)}</span>`;
                 }
             });
         });
@@ -1556,50 +1864,38 @@ document.addEventListener("DOMContentLoaded", () => {
             const matchedTerm = termHits.some(w => combined.includes(w));
             const isOk = matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon|panel|turbine|cell|storage|renewable|output|reliability|safe|electricity|watt|volt)/.test(combined);
             recordQuestionAttempt("c", isOk);
-            if (isOk) {
-                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-success">${await tr("✓ Solid connection!")}</span>`;
-            } else {
-                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
-            }
+            panel.querySelector("#shortFeedback").innerHTML = isOk
+                ? `<span class="text-success">${await tr("✓ Solid connection!")}</span>`
+                : `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
         });
 
         on("tfTrueBtn", "click", async () => {
             recordQuestionAttempt("d", true);
-            const msg = await tr(`✓ Correct — ${term.term} belongs to ${term.category}.`);
-            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-success">${await tr(`✓ Correct — ${term.term} belongs to ${term.category}.`)}</span>`;
         });
         on("tfFalseBtn", "click", async () => {
             recordQuestionAttempt("d", false);
-            const msg = await tr(`Not quite — ${term.term} is classified under ${term.category}.`);
-            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+            panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — ${term.term} is classified under ${term.category}.`)}</span>`;
         });
 
         panel.querySelectorAll(".vv-odd-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
                 recordQuestionAttempt("e", isOk);
-                if (isOk) {
-                    const msg = await tr(`✓ Correct! "${oddOneQ.outlier}" belongs outside this ${term.category} group.`);
-                    panel.querySelector("#oddFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
-                } else {
-                    const msg = await tr("Not quite — that option belongs with this hall.");
-                    panel.querySelector("#oddFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
-                }
+                panel.querySelector("#oddFeedback").innerHTML = isOk
+                    ? `<span class="text-success">${await tr(`✓ Correct! "${oddOneQ.outlier}" belongs outside this ${term.category} group.`)}</span>`
+                    : `<span class="text-danger">${await tr("Not quite — that option belongs with this hall.")}</span>`;
             });
         });
 
         on("checkMatchBtn", "click", async () => {
             const h = panel.querySelector("#matchHallSel")?.value;
             const ti = panel.querySelector("#matchTierSel")?.value;
-            const okHall = h === term.category;
-            const okTier = ti === getTier(term);
-            const isOk = okHall && okTier;
+            const isOk = h === term.category && ti === getTier(term);
             recordQuestionAttempt("f", isOk);
-            if (isOk) {
-                panel.querySelector("#matchFeedback").innerHTML = `<span class="text-success">${await tr("✓ Perfect pair! Both Hall and Tier match.")}</span>`;
-            } else {
-                panel.querySelector("#matchFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — expected ${term.category} · ${getTierLabel(getTier(term))}.`)}</span>`;
-            }
+            panel.querySelector("#matchFeedback").innerHTML = isOk
+                ? `<span class="text-success">${await tr("✓ Perfect pair! Both Hall and Tier match.")}</span>`
+                : `<span class="text-danger">${await tr(`Not quite — expected ${term.category} · ${getTierLabel(getTier(term))}.`)}</span>`;
         });
 
         on("retryCardQuiz", "click", () => {
@@ -1664,13 +1960,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     const tol = Math.max(0.5, Math.abs(expected) * 0.04);
                     const isOk = Number.isFinite(userVal) && Math.abs(userVal - expected) <= tol;
                     recordQuestionAttempt("d", isOk);
-                    if (isOk) {
-                        const msg = await tr(`✓ Exact! ${calcChallenge.label} ≈ ${expected.toFixed(2)} ${calcChallenge.unit}.`);
-                        panel.querySelector("#calcFeedback").innerHTML = `<span class="text-success">${formatMathText(msg)}</span>`;
-                    } else {
-                        const msg = await tr(`Not quite — try using the simulator's "Solve for" dropdown above (expected ≈ ${expected.toFixed(2)} ${calcChallenge.unit}).`);
-                        panel.querySelector("#calcFeedback").innerHTML = `<span class="text-danger">${formatMathText(msg)}</span>`;
-                    }
+                    panel.querySelector("#calcFeedback").innerHTML = isOk
+                        ? `<span class="text-success">${formatMathText(await tr(`✓ Exact! ${calcChallenge.label} ≈ ${expected.toFixed(2)} ${calcChallenge.unit}.`))}</span>`
+                        : `<span class="text-danger">${formatMathText(await tr(`Not quite — try using the simulator's "Solve for" dropdown above (expected ≈ ${expected.toFixed(2)} ${calcChallenge.unit}).`))}</span>`;
                 });
             }
         }
@@ -1706,7 +1998,6 @@ document.addEventListener("DOMContentLoaded", () => {
               nextBtn = document.getElementById("fcNextBtn");
 
         card?.classList.remove("flipped");
-
         if (modalTitle) modalTitle.textContent = `🗂 ${await tr("Study Flashcards")}`;
         if (hintEl) hintEl.textContent = await tr("Click card to flip");
         if (prevBtn) prevBtn.textContent = `← ${await tr("Prev")}`;
@@ -1722,19 +2013,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const item = fcDeck[fcIdx], t = savedTermCache.get(item.query) || {};
         const rawDef = (currentLevel === "Professional" ? t.professionalDefinition : t.highSchoolDefinition) || "Opened in your reading trail.";
         const [tCat, tTerm, tDef, tDefLbl, tFormLbl, tCardWord, tOfWord, tProfileName] = await Promise.all([
-            tr(item.category),
-            tr(item.query),
-            tr(rawDef),
-            tr("Definition"),
-            tr("Formula"),
-            tr("Card"),
-            tr("of"),
-            tr(getActiveProfile().name)
+            tr(item.category), tr(item.query), tr(rawDef), tr("Definition"), tr("Formula"), tr("Card"), tr("of"), tr(getActiveProfile().name)
         ]);
         if (counter) counter.textContent = `${tCardWord} ${fcIdx + 1} ${tOfWord} ${fcDeck.length} (${tProfileName})`;
-        if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="fw-bold mb-0">${formatMathText(tTerm)}</h4>`;
+        if (front) front.innerHTML = `<span class="small text-muted mb-1">${tCat}</span><h4 class="mb-0">${formatMathText(tTerm)}</h4>`;
         if (back) {
-            back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<div class="small mb-0 w-100"><strong>${tFormLbl}:</strong> <div class="vv-math-scroll mt-1">$$${t.technicalFormula}$$</div></div>` : ""}`;
+            back.innerHTML = `<p class="small mb-2"><strong>${tDefLbl}:</strong> ${formatMathText(tDef)}</p>${t.technicalFormula ? `<div class="small mb-0 w-100"><strong>${tFormLbl}:</strong><div class="vv-math-scroll">$$${t.technicalFormula}$$</div></div>` : ""}`;
             if (typeof renderMathInElement === "function") {
                 renderMathInElement(back, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
             }
@@ -1745,10 +2029,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const fullPool = await VVEngine.search("");
             fullPool.forEach(t => { if (t && t.term) savedTermCache.set(t.term, t); });
         } catch { }
-        fcDeck = [...getHistory()];
-        fcIdx = 0;
-        renderFc();
-        flashcardModal.show();
+        fcDeck = [...getHistory()]; fcIdx = 0; renderFc(); flashcardModal.show();
     });
     on("fcStage", "click", () => document.getElementById("fcCard")?.classList.toggle("flipped"));
     on("fcPrevBtn", "click", () => { if (fcDeck.length) { fcIdx = (fcIdx - 1 + fcDeck.length) % fcDeck.length; renderFc(); } });
@@ -1763,11 +2044,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const wrongCat = otherCats[term.term.length % otherCats.length];
         const distractors = allTerms.filter(t => t.term !== term.term).slice(0, 2).map(t => t.term);
         return [
-            { topic: term.term, type: "Definition Match", prompt: `Which energy concept matches this ${isPro ? "engineering" : "core"} description: "${def}"`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) },
+            { topic: term.term, type: "Definition Match", prompt: `Which energy concept matches this definition? "${def}"`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) },
             { topic: term.term, type: "Hall Classification", prompt: `Which sustainable energy hall houses "${formatMathText(term.term)}"?`, answer: term.category, choices: [term.category, wrongCat].sort(() => Math.random() - 0.5) },
             { topic: term.term, type: "Tier & Scope", prompt: `What complexity tier is "${formatMathText(term.term)}" classified under?`, answer: getTier(term), choices: ["Beginner", "Intermediate", "Hard", "Geek"].sort(() => Math.random() - 0.5) },
             { topic: term.term, type: "Application Check", prompt: `True or False: Reducing parasitic losses in a ${term.category} system increases net usable output.`, answer: "True", choices: ["True", "False"] },
-            { topic: term.term, type: "Acronym Check", prompt: `In ${term.category} studies, "${term.acronym || term.term.split(' ').map(w => w[0]).join('')}" refers to which folio?`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) }
+            { topic: term.term, type: "Acronym Check", prompt: `In ${term.category}, "${term.acronym || term.term.split(' ').map(w => w[0]).join('')}" refers to which folio?`, answer: term.term, choices: [term.term, ...distractors].sort(() => Math.random() - 0.5) }
         ];
     }
 
@@ -1796,20 +2077,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const [lbl1, lbl2, lblMax, lbl3, tHistoryRows] = await Promise.all([
-            tr("Select Read Topics"),
-            tr("Questions"),
-            tr("max"),
-            tr("Timer (seconds, auto-scales)"),
+            tr("Select Read Topics"), tr("Questions"), tr("max"), tr("Timer (seconds, auto-scales)"),
             Promise.all(history.map(async h => ({ ...h, tQuery: await tr(h.query), tCat: await tr(h.category) })))
         ]);
 
         bodyEl.innerHTML = `
             <div class="mb-3"><label class="fw-bold mb-1 d-block">1. ${lbl1} (${tProfileName}):</label>
-                <div style="max-height:200px;overflow-y:auto;">${tHistoryRows.map((h, i) => `<label class="d-flex align-items-center gap-2 p-2 rounded border mb-1" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;cursor:pointer;"><input type="checkbox" class="form-check-input mt-0 quiz-topic-cb" value="${h.query}" ${i < 5 ? "checked" : ""}><span><strong>${formatMathText(h.tQuery)}</strong> <span class="small text-muted">(${h.tCat})</span></span></label>`).join("")}</div>
+                <div style="max-height:200px;overflow-y:auto;">${tHistoryRows.map((h, i) => `<label class="d-flex align-items-center gap-2 p-2 rounded border mb-1" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;cursor:pointer;"><input type="checkbox" class="form-check-input mt-0 quiz-topic-cb" value="${h.query}"${i < 3 ? " checked" : ""}><span><strong>${formatMathText(h.tQuery)}</strong> <span class="small text-muted">(${h.tCat})</span></span></label>`).join("")}</div>
             </div>
             <div class="row g-3">
                 <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizCountInput">2. ${lbl2} (${lblMax} <span id="quizMaxQ">5</span>):</label><input type="number" id="quizCountInput" class="form-control" min="1" max="5" value="3"></div>
-                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizMinutesInput">3. ${lbl3}:</label><input type="number" id="quizMinutesInput" class="form-control" min="30" max="900" step="15" value="90"></div>
+                <div class="col-sm-6"><label class="fw-bold small mb-1" for="quizMinutesInput">3. ${lbl3}:</label><input type="number" id="quizMinutesInput" class="form-control" min="30" max="1800" step="15" value="90"></div>
             </div>`;
         const countInp = document.getElementById("quizCountInput"), timerInp = document.getElementById("quizMinutesInput");
         const updateMax = () => {
@@ -1845,16 +2123,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const backBtn = document.getElementById("quizBackToSetupBtn"); backBtn?.classList.remove("d-none");
         const primaryBtn = document.getElementById("quizPrimaryBtn");
         const [tSubmit, tBack, tSelectAns, tStatus, translatedQs] = await Promise.all([
-            tr("Submit & Review Answers"),
-            tr("New Setup"),
-            tr("Select answer..."),
-            tr("Answer all questions before the timer runs out."),
+            tr("Submit & Review Answers"), tr("New Setup"), tr("Select answer..."), tr("Answer all questions before the timer runs out."),
             Promise.all(quizCurrentQuestions.map(async q => ({
-                ...q,
-                tType: await tr(q.type),
-                tTopic: await tr(q.topic),
-                tPrompt: await tr(q.prompt),
-                tChoices: await Promise.all(q.choices.map(c => tr(c)))
+                ...q, tType: await tr(q.type), tTopic: await tr(q.topic), tPrompt: await tr(q.prompt), tChoices: await Promise.all(q.choices.map(c => tr(c)))
             })))
         ]);
 
@@ -1865,7 +2136,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const bodyEl = document.getElementById("quizBody");
         if (bodyEl) {
-            bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${formatMathText(q.tTopic)}</div><p class="fw-bold mb-2">${i + 1}. ${q.tPrompt}</p><select class="form-select w-100 quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
+            bodyEl.innerHTML = translatedQs.map((q, i) => `<div class="mb-3 p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;"><div class="small text-muted mb-1">${q.tType} · ${q.tTopic}</div><p class="fw-semibold mb-2">${i + 1}. ${formatMathText(q.tPrompt)}</p><select class="form-select form-select-sm quiz-ans" data-idx="${i}"><option value="">${tSelectAns}</option>${q.choices.map((c, ci) => `<option value="${c.replace(/"/g, """)}">${formatMathText(q.tChoices[ci])}</option>`).join("")}</select><div class="quiz-feedback small mt-2"></div></div>`).join("");
             if (typeof renderMathInElement === "function") {
                 renderMathInElement(bodyEl, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
             }
@@ -1873,7 +2144,7 @@ document.addEventListener("DOMContentLoaded", () => {
         clearInterval(quizTimerInt);
         quizTimerInt = setInterval(() => {
             secs--;
-            if (timerEl) timerEl.textContent = `${String(Math.floor(Math.max(0, secs) / 60)).padStart(2, "0")}:${String(Math.max(0, secs) % 60).padStart(2, "0")}`;
+            if (timerEl) timerEl.textContent = `${Math.floor(Math.max(0, secs) / 60)}:${String(Math.max(0, secs) % 60).padStart(2, "0")}`;
             if (secs <= 0) submitConfiguredQuiz();
         }, 1000);
     }
@@ -1882,11 +2153,7 @@ document.addEventListener("DOMContentLoaded", () => {
         clearInterval(quizTimerInt); quizActive = false; quizSubmitted = true;
         let score = 0; lastQuizLog = [];
         const [tCorrect, tIncorrect, tKey, tScoreWord, tSaved] = await Promise.all([
-            tr("Correct"),
-            tr("Incorrect"),
-            tr("Key"),
-            tr("Score"),
-            tr(`Saved to ${getActiveProfile().name}.`)
+            tr("Correct"), tr("Incorrect"), tr("Key"), tr("Score"), tr(`Saved to ${getActiveProfile().name}.`)
         ]);
         const sels = Array.from(document.querySelectorAll(".quiz-ans"));
         await Promise.all(sels.map(async sel => {
@@ -1905,17 +2172,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     on("quizCloseGuardBtn", "click", async () => {
-        if (quizActive && !quizSubmitted && !confirm(await tr("Leave this timed challenge? Current progress will NOT be saved."))) return;
+        if (quizActive && !quizSubmitted && !(await vvDialog({ title: "Leave Challenge?", message: "Leave this timed challenge? Current progress will NOT be saved.", mode: "confirm", okText: "Leave", cancelText: "Stay" }))) return;
         clearInterval(quizTimerInt); quizActive = false; quizModal.hide();
     });
     on("quizBackToSetupBtn", "click", async () => {
-        if (quizActive && !quizSubmitted && !confirm(await tr("Return to setup? Current progress will NOT be saved."))) return;
+        if (quizActive && !quizSubmitted && !(await vvDialog({ title: "Return to Setup?", message: "Return to setup? Current progress will NOT be saved.", mode: "confirm", okText: "Return", cancelText: "Stay" }))) return;
         openQuizSetup();
     });
     on("launchQuizBtn", "click", openQuizSetup);
     on("vv-open-quiz", "click", openQuizSetup);
 
-    // --- Localized & Stylized Exports (JSON / CSV / Excel / PDF with Watermark) ---
+    // --- Localized & Stylized Exports (JSON / CSV / Excel / DIRECT AUTO-DOWNLOAD PDF) ---
     async function ensureCatalogCached() {
         try {
             const fullPool = await VVEngine.search("");
@@ -1931,22 +2198,15 @@ document.addEventListener("DOMContentLoaded", () => {
             const t = savedTermCache.get(x.query) || {};
             const tier = t.term ? getTierLabel(getTier(t)) : "";
             return {
-                term: await tr(x.query),
-                category: await tr(x.category),
-                tier,
-                hs: await tr(t.highSchoolDefinition || ""),
-                pro: await tr(t.professionalDefinition || ""),
+                term: await tr(x.query), category: await tr(x.category), tier,
+                hs: await tr(t.highSchoolDefinition || ""), pro: await tr(t.professionalDefinition || ""),
                 formula: t.technicalFormula || ""
             };
         }));
         const quizzes = await Promise.all(q.map(async (entry) => ({
             ...entry,
             items: await Promise.all((entry.items || []).map(async (it) => ({
-                ...it,
-                topic: await tr(it.topic),
-                prompt: await tr(it.prompt),
-                chosen: await tr(it.chosen),
-                answer: await tr(it.answer)
+                ...it, topic: await tr(it.topic), prompt: await tr(it.prompt), chosen: await tr(it.chosen), answer: await tr(it.answer)
             })))
         })));
         return { profileName, terms, quizzes };
@@ -1959,29 +2219,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const payload = {
             "⚡ Volt & Verse": "Sustainable Energy Archive — Stylized Study Pack",
             signature: "V&V ✦ Ω ☉",
-            metadata: {
-                profile: profileName,
-                language: currentLang,
-                exportedAt: new Date().toLocaleString(),
-                totalFoliosStudied: terms.length,
-                totalChallenges: quizzes.length,
-                accuracy: totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"
-            },
-            studiedFolios: terms.map((t, i) => ({
-                no: i + 1,
-                term: t.term,
-                hall: t.category,
-                tier: t.tier,
-                highSchool: t.hs || "—",
-                professional: t.pro || "—",
-                formula: t.formula || "—"
-            })),
+            metadata: { profile: profileName, language: currentLang, exportedAt: new Date().toLocaleString(), totalFoliosStudied: terms.length, totalChallenges: quizzes.length, accuracy: totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A" },
+            studiedFolios: terms.map((t, i) => ({ no: i + 1, term: t.term, hall: t.category, tier: t.tier, highSchool: t.hs || "—", professional: t.pro || "—", formula: t.formula || "—" })),
             challengeReviews: quizzes
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `volt-and-verse-study-pack-${currentLang}-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `volt-and-verse-study-pack-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
     });
 
@@ -1992,52 +2237,41 @@ document.addEventListener("DOMContentLoaded", () => {
         const headers = await Promise.all(["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(tr));
         const rows = [
             [`⚡ ${title}`].map(esc),
-            [`${await tr("Profile")}: ${profileName}`, `${await tr("Language")}: ${currentLang}`, `${await tr("Exported")}: ${new Date().toLocaleString()}`, `${await tr("Folios")}: ${terms.length}`].map(esc),
-            [],
-            headers.map(esc)
+            [`${await tr("Profile")}: ${profileName} | ${await tr("Language")}: ${currentLang} | ${await tr("Exported")}: ${new Date().toLocaleString()} | ${await tr("Folios")}: ${terms.length}`].map(esc),
+            [], headers.map(esc)
         ];
-        terms.forEach((t, i) => {
-            rows.push([i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"].map(esc));
-        });
+        terms.forEach((t, i) => rows.push([i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"].map(esc)));
         rows.push([]);
         rows.push([`✦ Volt & Verse (${profileName}) · Ω ☉`].map(esc));
         const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-        a.download = `volt-and-verse-${currentLang}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `volt-and-verse-${new Date().toISOString().slice(0, 10)}.csv`;
         a.click();
     });
 
     on("vv-export-xlsx", "click", async () => {
-        if (typeof XLSX === "undefined") { alert("Excel library is still loading. Try again shortly."); return; }
+        if (typeof XLSX === "undefined") {
+            await vvDialog({ title: "Notice", message: "Excel library is still loading. Try again shortly.", mode: "alert", okText: "OK" });
+            return;
+        }
         const { profileName, terms, quizzes } = await getTranslatedExportData();
         const totalQ = quizzes.reduce((s, x) => s + x.total, 0), totalScore = quizzes.reduce((s, x) => s + x.score, 0);
         const wb = XLSX.utils.book_new();
-
         const sumSheet = XLSX.utils.aoa_to_sheet([
-            [`⚡ ${await tr("Volt & Verse — Offline Workbook")}`],
-            [`✦ ${await tr("Sustainable Energy Archive")}`],
-            [],
-            [await tr("Profile"), profileName],
-            [await tr("Language"), currentLang],
-            [await tr("Exported"), new Date().toLocaleString()],
-            [await tr("Folios"), terms.length],
-            [await tr("Challenges"), quizzes.length],
-            [await tr("Accuracy"), totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"],
-            [],
-            ["", "Volt & Verse · V&V ✦ Ω ☉"]
+            [`⚡ ${await tr("Volt & Verse — Offline Workbook")}`], [`✦ ${await tr("Sustainable Energy Archive")}`], [],
+            [await tr("Profile"), profileName], [await tr("Language"), currentLang], [await tr("Exported"), new Date().toLocaleString()],
+            [await tr("Folios"), terms.length], [await tr("Challenges"), quizzes.length],
+            [await tr("Accuracy"), totalQ ? `${Math.round((totalScore / totalQ) * 100)}%` : "N/A"], [], ["", "Volt & Verse · V&V ✦ Ω ☉"]
         ]);
         sumSheet["!cols"] = [{ wch: 24 }, { wch: 42 }];
         XLSX.utils.book_append_sheet(wb, sumSheet, "Summary");
 
         const fHdr = await Promise.all(["#", "Term", "Hall", "Tier", "High School", "Professional", "Formula"].map(tr));
         const fs = XLSX.utils.aoa_to_sheet([
-            [`⚡ Volt & Verse — ${profileName}`],
-            [],
-            fHdr,
+            [`⚡ Volt & Verse — ${profileName}`], [], fHdr,
             ...terms.map((t, i) => [i + 1, t.term, t.category, t.tier, t.hs || "—", t.pro || "—", t.formula || "—"]),
-            [],
-            ["", `✦ Volt & Verse · V&V ✦ Ω ☉`]
+            [], ["", `✦ Volt & Verse · V&V ✦ Ω ☉`]
         ]);
         fs["!cols"] = [{ wch: 5 }, { wch: 26 }, { wch: 18 }, { wch: 13 }, { wch: 46 }, { wch: 46 }, { wch: 24 }];
         XLSX.utils.book_append_sheet(wb, fs, "Studied Folios");
@@ -2045,177 +2279,93 @@ document.addEventListener("DOMContentLoaded", () => {
         const qHdr = await Promise.all(["Date", "Score", "Q#", "Topic", "Result", "Prompt", "Your Answer", "Correct Key"].map(tr));
         const okTxt = await tr("CORRECT"), badTxt = await tr("INCORRECT");
         const qs = XLSX.utils.aoa_to_sheet([
-            [`⚡ Volt & Verse — ${profileName}`],
-            [],
-            qHdr,
+            [`⚡ Volt & Verse — ${profileName}`], [], qHdr,
             ...quizzes.flatMap(x => x.items.map((it, idx) => [new Date(x.date).toLocaleString(), `${x.score}/${x.total}`, idx + 1, it.topic, it.correct ? okTxt : badTxt, it.prompt, it.chosen, it.answer]))
         ]);
         qs["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 5 }, { wch: 22 }, { wch: 12 }, { wch: 44 }, { wch: 22 }, { wch: 22 }];
         XLSX.utils.book_append_sheet(wb, qs, "Challenge Reviews");
-
-        XLSX.writeFile(wb, `volt-and-verse-workbook-${currentLang}-${new Date().toISOString().slice(0, 10)}.xlsx`);
+        XLSX.writeFile(wb, `volt-and-verse-workbook-${new Date().toISOString().slice(0, 10)}.xlsx`);
     });
 
+    // Helper: Ensure html2pdf.js is loaded for direct auto-download PDF export
+    function loadHtml2Pdf() {
+        return new Promise((resolve, reject) => {
+            if (typeof window.html2pdf === "function") return resolve(window.html2pdf);
+            const s = document.createElement("script");
+            s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+            s.onload = () => resolve(window.html2pdf);
+            s.onerror = () => reject(new Error("Could not load html2pdf.js"));
+            document.head.appendChild(s);
+        });
+    }
+
     on("vv-export-pdf", "click", async () => {
-        const win = window.open("", "_blank"); if (!win) return;
-        const { profileName, terms, quizzes } = await getTranslatedExportData();
-        const hsLbl = await tr("HS"), proLbl = await tr("Pro"), yoursLbl = await tr("Yours"), keyLbl = await tr("Key");
-        const s1 = await tr("I. Studied Folios"), s2 = await tr("II. Challenge Reviews");
-        const exportedLbl = await tr("Exported");
-        const chalWord = await tr("Challenge");
+        const btn = document.getElementById("vv-export-pdf");
+        const prevTxt = btn ? btn.textContent : "";
+        if (btn) { btn.disabled = true; btn.textContent = await tr("Generating PDF..."); }
+        try {
+            const { profileName, terms, quizzes } = await getTranslatedExportData();
+            const [hsLbl, proLbl, yoursLbl, keyLbl, s1, s2, exportedLbl, chalWord, noFolios, noChal] = await Promise.all([
+                tr("HS"), tr("Pro"), tr("Yours"), tr("Key"),
+                tr("I. Studied Folios"), tr("II. Challenge Reviews"),
+                tr("Exported"), tr("Challenge"),
+                tr("No folios yet."), tr("No challenges yet.")
+            ]);
 
-        const foliosHtml = terms.map((t, i) => `
-            <div class="folio">
-                <div class="folio-head">
-                    <strong>${i + 1}. ${formatMathText(t.term)}</strong>
-                    <span class="tag">${t.category}${t.tier ? ` · ${t.tier}` : ""}</span>
+            const foliosHtml = terms.map((t, i) => `
+                <div style="border:0.8pt solid #C8BFA9;border-left:3pt solid #853A2B;border-radius:3px;padding:6px 9px;margin-bottom:6px;background:#FFFFFF;page-break-inside:avoid;">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px;">
+                        <strong>${i + 1}. ${formatMathText(t.term)}</strong>
+                        <span style="font-size:7.2pt;color:#853A2B;background:rgba(133,58,43,0.08);border:0.6pt solid rgba(133,58,43,0.25);padding:1px 6px;border-radius:10px;white-space:nowrap;">${t.category}${t.tier ? ` · ${t.tier}` : ""}</span>
+                    </div>
+                    <p style="margin:2px 0;"><strong>${hsLbl}:</strong> ${formatMathText(t.hs || "—")}</p>
+                    <p style="margin:2px 0;"><strong>${proLbl}:</strong> ${formatMathText(t.pro || "—")}</p>
+                    ${t.formula ? `<p style="margin:2px 0;font-family:'Courier New',monospace;font-size:8pt;color:#1D3A2D;"><strong>ƒ:</strong> ${formatMathText(t.formula)}</p>` : ""}
+                </div>`).join("") || `<p>${noFolios}</p>`;
+
+            const quizHtml = quizzes.map(x => `
+                <div style="border:0.8pt solid #C8BFA9;border-left:3pt solid #853A2B;border-radius:3px;padding:6px 9px;margin-bottom:6px;background:#FFFFFF;page-break-inside:avoid;">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px;">
+                        <strong>${chalWord} (${new Date(x.date).toLocaleString()})</strong>
+                        <span style="font-size:7.4pt;font-weight:bold;color:#1D3A2D;background:rgba(29,58,45,0.1);padding:1px 7px;border-radius:10px;">${x.score}/${x.total}</span>
+                    </div>
+                    <ul style="margin:3px 0;padding-left:16px;">${x.items.map((it, i) => `<li><strong>Q${i + 1} (${it.correct ? "✓" : "✗"}):</strong> ${formatMathText(it.prompt)} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul>
+                </div>`).join("") || `<p>${noChal}</p>`;
+
+            const container = document.createElement("div");
+            container.style.cssText = "padding:12mm;font-family:Georgia,'Times New Roman',serif;font-size:8.8pt;line-height:1.38;color:#1C2620;background:#FAF8F3;position:relative;";
+            container.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.2px solid #1D3A2D;padding-bottom:6px;margin-bottom:10px;">
+                    <h1 style="font-size:14.5pt;margin:0;color:#1D3A2D;">⚡ Volt & Verse — ${profileName}</h1>
+                    <div style="font-size:7.4pt;color:#6B4E23;text-align:right;">${exportedLbl}: ${new Date().toLocaleString()}<br>Lang: ${currentLang.toUpperCase()}</div>
                 </div>
-                <p><strong>${hsLbl}:</strong> ${formatMathText(t.hs || "—")}</p>
-                <p><strong>${proLbl}:</strong> ${formatMathText(t.pro || "—")}</p>
-                ${t.formula ? `<p class="formula"><strong>ƒ:</strong> ${formatMathText(t.formula)}</p>` : ""}
-            </div>`).join("") || `<p>${await tr("No folios yet.")}</p>`;
-
-        const quizHtml = quizzes.map(x => `
-            <div class="folio">
-                <div class="folio-head">
-                    <strong>${chalWord} (${new Date(x.date).toLocaleString()})</strong>
-                    <span class="score-pill">${x.score}/${x.total}</span>
+                <h2 style="font-size:10pt;color:#1D3A2D;margin:12px 0 6px;border-bottom:1px solid #9C7A4C;padding-bottom:2px;">${s1}</h2>
+                ${foliosHtml}
+                <h2 style="font-size:10pt;color:#1D3A2D;margin:12px 0 6px;border-bottom:1px solid #9C7A4C;padding-bottom:2px;">${s2}</h2>
+                ${quizHtml}
+                <div style="margin-top:14px;padding-top:6px;border-top:0.6pt solid #d8cfb8;display:flex;justify-content:space-between;font-size:7.2pt;color:#7a6f5d;">
+                    <span>⚡ Volt & Verse — ${profileName}</span>
+                    <span>${exportedLbl}: ${new Date().toLocaleDateString()} · V&V ✦ Ω ☉</span>
                 </div>
-                <ul>${x.items.map((it, i) => `<li><strong>Q${i + 1} (${it.correct ? "✓" : "✗"}):</strong> ${it.prompt} <em>[${yoursLbl}: ${it.chosen} | ${keyLbl}: ${it.answer}]</em></li>`).join("")}</ul>
-            </div>`).join("") || `<p>${await tr("No challenges yet.")}</p>`;
+            `;
+            document.body.appendChild(container);
 
-        // Volt & Verse characteristic bottom-right emblem watermark (repeats on every printed page)
-        const watermarkSvg = `
-            <svg class="vv-watermark-seal" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                <circle cx="60" cy="60" r="54" fill="none" stroke="#1D3A2D" stroke-width="2.5"/>
-                <circle cx="60" cy="60" r="46" fill="none" stroke="#9C7A4C" stroke-width="1.2" stroke-dasharray="4 3"/>
-                <polygon points="66,22 40,66 58,66 52,98 80,54 62,54" fill="#1D3A2D"/>
-                <text x="60" y="109" text-anchor="middle" font-family="Georgia,serif" font-size="9" font-weight="bold" letter-spacing="2" fill="#853A2B">V & V</text>
-            </svg>`;
+            const html2pdfFn = await loadHtml2Pdf();
+            await html2pdfFn().set({
+                margin: [8, 8, 8, 8],
+                filename: `volt-and-verse-${new Date().toISOString().slice(0, 10)}.pdf`,
+                image: { type: "jpeg", quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: "#FAF8F3" },
+                jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+            }).from(container).save();
 
-        win.document.write(`<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<title>Volt & Verse — ${profileName}</title>
-<style>
-    @page { size: A4; margin: 0; }
-    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body {
-        margin: 0;
-        padding: 16mm 14mm 18mm 14mm;
-        font-family: Georgia, "Times New Roman", serif;
-        font-size: 8.8pt;
-        line-height: 1.38;
-        color: #1C2620;
-        background: #FAF8F3;
-    }
-    .doc-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-        border-bottom: 2.2px solid #1D3A2D;
-        padding-bottom: 6px;
-        margin-bottom: 10px;
-    }
-    .doc-header h1 {
-        font-size: 14.5pt;
-        margin: 0;
-        color: #1D3A2D;
-        letter-spacing: 0.3px;
-    }
-    .doc-meta {
-        font-size: 7.4pt;
-        color: #6B4E23;
-        text-align: right;
-    }
-    h2 {
-        font-size: 10pt;
-        color: #1D3A2D;
-        margin: 12px 0 6px;
-        border-bottom: 1px solid #9C7A4C;
-        padding-bottom: 2px;
-        letter-spacing: 0.3px;
-    }
-    .folio {
-        border: 0.8pt solid #C8BFA9;
-        border-left: 3pt solid #853A2B;
-        border-radius: 3px;
-        padding: 6px 9px;
-        margin-bottom: 6px;
-        background: #FFFFFF;
-        break-inside: avoid;
-        page-break-inside: avoid;
-    }
-    .folio-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 8px;
-        margin-bottom: 3px;
-    }
-    .tag {
-        font-size: 7.2pt;
-        color: #853A2B;
-        background: rgba(133, 58, 43, 0.08);
-        border: 0.6pt solid rgba(133, 58, 43, 0.25);
-        padding: 1px 6px;
-        border-radius: 10px;
-        white-space: nowrap;
-    }
-    .score-pill {
-        font-size: 7.4pt;
-        font-weight: bold;
-        color: #1D3A2D;
-        background: rgba(29, 58, 45, 0.1);
-        padding: 1px 7px;
-        border-radius: 10px;
-    }
-    p { margin: 2px 0; }
-    .formula { font-family: "Courier New", monospace; font-size: 8pt; color: #1D3A2D; }
-    ul { margin: 3px 0; padding-left: 16px; }
-    .vv-watermark-seal {
-        position: fixed;
-        right: 12mm;
-        bottom: 10mm;
-        width: 24mm;
-        height: 24mm;
-        opacity: 0.14;
-        pointer-events: none;
-        z-index: 999;
-    }
-    .vv-running-footer {
-        position: fixed;
-        left: 14mm;
-        right: 40mm;
-        bottom: 7mm;
-        font-size: 7pt;
-        color: #7a6f5d;
-        border-top: 0.6pt solid #d8cfb8;
-        padding-top: 3px;
-        display: flex;
-        justify-content: space-between;
-    }
-</style>
-</head>
-<body>
-    ${watermarkSvg}
-    <div class="vv-running-footer">
-        <span>⚡ Volt & Verse — ${profileName}</span>
-        <span>${exportedLbl}: ${new Date().toLocaleDateString()} · V&V ✦ Ω ☉</span>
-    </div>
-    <div class="doc-header">
-        <h1>⚡ Volt & Verse — ${profileName}</h1>
-        <div class="doc-meta">${exportedLbl}: ${new Date().toLocaleString()}<br>Lang: ${currentLang.toUpperCase()}</div>
-    </div>
-    <h2>${s1}</h2>
-    ${foliosHtml}
-    <h2>${s2}</h2>
-    ${quizHtml}
-    <script>window.onload = () => setTimeout(() => window.print(), 250);<\/script>
-</body>
-</html>`);
-        win.document.close();
+            container.remove();
+        } catch (err) {
+            console.error("Direct PDF export failed:", err);
+            await vvDialog({ title: "PDF Export Error", message: "Could not automatically download the PDF. Please check your internet connection and try again.", mode: "alert", okText: "OK" });
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+        }
     });
 
     const langSelect = document.getElementById("vv-lang");
@@ -2224,6 +2374,7 @@ document.addEventListener("DOMContentLoaded", () => {
         translateAllUI();
     }
 
+    syncUnlockedThemeOptions();
     loadDaily();
     loadRecs();
 });
