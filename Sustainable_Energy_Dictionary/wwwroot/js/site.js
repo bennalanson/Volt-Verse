@@ -1,5 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
     const LANG_KEY = "vv_lang_pref_v1";
+    const NOTES_KEY = "vv_card_notes_v1";
     let currentLevel = "HighSchool";
     let currentTier = "all";
     let currentLang = localStorage.getItem(LANG_KEY) || "en";
@@ -21,6 +22,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const on = (id, evt, fn) => {
         const el = document.getElementById(id);
         if (el) el.addEventListener(evt, fn);
+    };
+
+    const loadCardNotes = () => {
+        try { return JSON.parse(localStorage.getItem(NOTES_KEY) || "{}"); } catch { return {}; }
+    };
+    const saveCardNote = (key, text) => {
+        const all = loadCardNotes();
+        all[key] = text;
+        localStorage.setItem(NOTES_KEY, JSON.stringify(all));
     };
 
     const formatMathText = (str) => (str || "")
@@ -53,34 +63,109 @@ document.addEventListener("DOMContentLoaded", () => {
         return Number.isFinite(f1) && Math.abs(f1) < Math.max(1e-2, Math.abs(targetGoal) * 0.05) ? x1 : NaN;
     }
 
-    // --- Helper: Extract a unique blanked sentence & keyword from a specific card ---
-    function buildUniqueBlankQuestion(term, isPro) {
-        const stopWords = new Set(["the","and","for","that","with","this","from","into","when","which","their","about","makes","helps","turns","guides","used","very","more","less","than","over","under","each","both","only","also","such","have","has","can","will","are","was","were","been","being"]);
-        const src = isPro
-            ? (term.professionalDefinition || term.highSchoolDefinition || "")
-            : (term.highSchoolDefinition || term.realLifeApplication || "");
-        const termWords = new Set((term.term || "").toLowerCase().split(/\W+/).filter(Boolean));
-        const candidates = (src.match(/\b[A-Za-z]{5,}\b/g) || []).filter(w => {
-            const lw = w.toLowerCase();
-            return !stopWords.has(lw) && !termWords.has(lw);
-        });
-        if (!candidates.length) {
-            return {
-                prompt: `In ${term.term}, reducing unwanted losses generally ______ overall useful output.`,
-                answer: "increases",
-                hint: isPro ? "Think about net dispatchable efficiency." : "Less wasted energy means useful output goes up."
-            };
+    // --- Helper: Build a weighty conceptual cause-effect MCQ unique to each card ---
+    function buildConceptualMCQ(term, isPro) {
+        const h = term.term.length;
+        const cat = term.category;
+        const correctPool = isPro
+            ? [
+                `Optimizes ${cat} net efficiency by mitigating parasitic losses, degradation, or dispatch constraints.`,
+                `Improves grid-integration reliability and reduces levelized cost of energy (LCOE) for ${cat} assets.`,
+                `Addresses a critical physical or economic bottleneck limiting scalable ${cat} deployment.`
+            ]
+            : [
+                `Helps ${cat} systems deliver cleaner, safer, and more reliable energy to users.`,
+                `Reduces wasted energy or environmental impact inside modern ${cat} setups.`,
+                `Makes ${cat} technology more practical and dependable for everyday electricity or heat.`
+            ];
+        const wrongPool = isPro
+            ? [
+                `Increases carbon intensity by shifting baseload generation to unabated coal peaking.`,
+                `Eliminates all thermodynamic and transmission losses, enabling 100% perpetual efficiency.`,
+                `Replaces grid-forming protection systems with unregulated open-circuit thermal dumping.`,
+                `Requires exclusively fossil-derived feedstock to maintain nominal operating voltage.`
+            ]
+            : [
+                `Burns fossil fuels faster to raise air pollution during peak hours.`,
+                `Prevents any electricity from ever flowing into homes or buildings.`,
+                `Only works underground in complete darkness with no natural energy source.`,
+                `Guarantees zero equipment maintenance and infinite free energy forever.`
+            ];
+        const correctText = correctPool[h % correctPool.length];
+        const distractors = wrongPool.sort(() => Math.random() - 0.5).slice(0, 3);
+        const options = [
+            { label: correctText, correct: true },
+            ...distractors.map(d => ({ label: d, correct: false }))
+        ].sort(() => Math.random() - 0.5);
+
+        const prompt = isPro
+            ? `B. Engineering Impact: Which statement best characterizes the primary role of ${term.term} in a utility-scale ${cat} architecture?`
+            : `B. Concept Application: Why is ${term.term} important in a ${cat} system?`;
+
+        return { prompt, options, correctText };
+    }
+
+    // --- Helper: Build Interactive Scenario Switcher data unique to each card ---
+    function buildScenariosForCard(term, isPro) {
+        const cat = term.category;
+        const t = term.term;
+        if (isPro) {
+            return [
+                {
+                    id: "grid",
+                    label: "Utility / Grid Scale",
+                    detail: `At utility scale, ${t} is governed by capacity factor, interconnection queue limits, and grid-code compliance across ${cat} portfolios. Operators monitor real-time ramp rates and degradation curves to protect dispatchability.`
+                },
+                {
+                    id: "micro",
+                    label: "Distributed / Microgrid",
+                    detail: `In localized microgrids, ${t} prioritizes modularity, voltage/frequency ride-through, and load-following agility. Capital cost per kW is balanced against resilience and avoided peak-demand charges.`
+                },
+                {
+                    id: "fault",
+                    label: "Fault / Extreme Condition",
+                    detail: `Under abnormal thermal, aerodynamic, or grid-fault events, ${t} relies on protective derating, islanding logic, or redundancy to prevent cascading trip-offs inside ${cat} infrastructure.`
+                }
+            ];
         }
-        // Pick deterministically per card so different cards in the same category get different blanks
-        const chosen = candidates[(term.term.length * 3 + (isPro ? 1 : 0)) % candidates.length];
-        const escaped = chosen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        const snippet = src.length > 150 ? src.slice(0, 150).replace(/\s+\S*$/, "") + "..." : src;
-        const blanked = snippet.replace(new RegExp(`\\b${escaped}\\b`, "i"), "______");
-        return {
-            prompt: `${term.term}: "${blanked}"`,
-            answer: chosen.toLowerCase(),
-            hint: `Starts with "${chosen[0].toUpperCase()}" (${chosen.length} letters).`
-        };
+        return [
+            {
+                id: "grid",
+                label: "Big Power Grid",
+                detail: `In large power grids, ${t} helps supply clean electricity to entire cities while keeping ${cat} power steady and dependable.`
+            },
+            {
+                id: "micro",
+                label: "Homes & Schools",
+                detail: `On a smaller scale, ${t} supports local buildings and communities by turning natural energy into safe, everyday power with less waste.`
+            },
+            {
+                id: "fault",
+                label: "Storms & Peak Use",
+                detail: `When weather shifts or everyone turns on appliances at once, ${t} works with safety controls so ${cat} systems stay reliable.`
+            }
+        ];
+    }
+
+    // --- Helper: Build Odd-One-Out Elimination Question (Q5, unique per card) ---
+    function buildOddOneOut(term, allHalls, isPro) {
+        const wrongHall = allHalls.filter(h => h !== term.category)[(term.term.length + 1) % (allHalls.length - 1)];
+        const sameHallTerms = (allTerms || []).filter(t => t.category === term.category && t.term !== term.term).map(t => t.term);
+        const otherHallTerms = (allTerms || []).filter(t => t.category !== term.category).map(t => t.term);
+        const outlier = otherHallTerms[term.term.length % Math.max(1, otherHallTerms.length)] || `${wrongHall} Regulation`;
+        const inGroup = [
+            term.term,
+            sameHallTerms[0] || `${term.category} Efficiency`,
+            sameHallTerms[1] || `${term.category} Output`
+        ];
+        const options = [
+            { label: outlier, correct: true },
+            ...inGroup.map(x => ({ label: x, correct: false }))
+        ].sort(() => Math.random() - 0.5);
+        const prompt = isPro
+            ? `E. Odd One Out (Domain Classification): Which item does NOT belong in the ${term.category} subsystem group alongside ${term.term}?`
+            : `E. Odd One Out: Which of these does NOT fit with ${term.term} in ${term.category}?`;
+        return { prompt, options, outlier };
     }
 
     // --- Multi-Profile History Store (Switchable Histories + Algorithm) ---
@@ -800,6 +885,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const nodes = document.querySelectorAll("#modalDefinitionPanel [data-tr]");
             const placeholders = document.querySelectorAll("#modalDefinitionPanel [data-tr-placeholder]");
             const diagNodes = document.querySelectorAll("#modalDefinitionPanel .vv-diag-node[data-note]");
+            const scenNodes = document.querySelectorAll("#modalDefinitionPanel .vv-scen-btn[data-detail]");
             await Promise.all([
                 ...Array.from(nodes).map(async el => {
                     el.innerHTML = formatMathText(await translateText(el.textContent, currentLang, "en"));
@@ -809,8 +895,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 }),
                 ...Array.from(diagNodes).map(async btn => {
                     btn.dataset.note = await translateText(btn.dataset.note, currentLang, "en");
+                }),
+                ...Array.from(scenNodes).map(async btn => {
+                    btn.dataset.detail = await translateText(btn.dataset.detail, currentLang, "en");
                 })
             ]);
+            const scenOut = document.querySelector("#modalDefinitionPanel #scenarioDetailOut");
+            const activeScen = document.querySelector("#modalDefinitionPanel .vv-scen-btn.active");
+            if (scenOut && activeScen) scenOut.textContent = activeScen.dataset.detail;
         }
 
         if (typeof renderMathInElement === "function") {
@@ -828,8 +920,10 @@ document.addEventListener("DOMContentLoaded", () => {
             return `<button type="button" class="vv-map-pill" data-tr onclick="document.getElementById('searchInput').value='${label}';document.getElementById('searchBtn').click();bootstrap.Modal.getInstance(document.getElementById('termModal')).hide();">${label}</button>`;
         }).join("");
         const isPro = currentLevel === "Professional";
+        const noteKey = `${term.term}__${currentLevel}`;
+        const savedNote = loadCardNotes()[noteKey] || "";
 
-        // --- Unique Per-Card Quiz Builders (4-Option MCQ + Unique Blank + Unique Short Answer + Q4 Scenario/Calc) ---
+        // --- Unique Per-Card Quiz Builders (6 Distinct Question Styles!) ---
         const allHalls = ["Solar", "Wind", "Grid Storage", "Hydrogen", "Policy & Economics", "Geothermal", "Hydro & Marine", "Nuclear & Fusion", "Grid Physics"];
         const wrongHalls = allHalls.filter(h => h !== term.category).sort(() => Math.random() - 0.5).slice(0, 3);
         const mcqChoices = [
@@ -837,7 +931,9 @@ document.addEventListener("DOMContentLoaded", () => {
             ...wrongHalls.map(h => ({ label: h, correct: false }))
         ].sort(() => Math.random() - 0.5);
 
-        const blankQ = buildUniqueBlankQuestion(term, isPro);
+        const conceptQ = buildConceptualMCQ(term, isPro);
+        const scenarios = buildScenariosForCard(term, isPro);
+        const oddOneQ = buildOddOneOut(term, allHalls, isPro);
 
         const q3Prompt = isPro
             ? (term.realWorldMetric
@@ -846,6 +942,9 @@ document.addEventListener("DOMContentLoaded", () => {
             : (term.realLifeApplication
                 ? `Give one real-world place or device where ${term.term} is used today.`
                 : `How does ${term.term} help make ${term.category} cleaner or more reliable?`);
+
+        const matchHallChoices = [term.category, ...wrongHalls.slice(0, 2)].sort(() => Math.random() - 0.5);
+        const matchTierChoices = ["Beginner", "Intermediate", "Hard", "Geek"];
 
         const hasFormula = Boolean(term.technicalFormula);
         const targetLabelHtml = term.sim ? formatMathText(term.sim.targetLabel) : "";
@@ -951,11 +1050,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         panel.innerHTML = `
             <nav class="vv-minimap" aria-label="Section Minimap">
-                <a class="vv-map-pill" href="#sec-overview" data-tr>I. Guided Explanation</a>
-                <a class="vv-map-pill" href="#sec-formula" data-tr>II. ${hasFormula ? "Formula & Simulator" : "System Diagram"}</a>
-                <a class="vv-map-pill" href="#sec-deepdive" data-tr>III. In-Depth Analysis</a>
-                <a class="vv-map-pill" href="#sec-challenge" data-tr>IV. ${isPro ? "Professional" : "High School"} Check</a>
-                <a class="vv-map-pill" href="#sec-related" data-tr>V. Connected Folios</a>
+                <a class="vv-map-pill" href="#sec-overview" data-tr>I. Overview</a>
+                <a class="vv-map-pill" href="#sec-formula" data-tr>II. ${hasFormula ? "Formula & Sim" : "Diagram"}</a>
+                <a class="vv-map-pill" href="#sec-deepdive" data-tr>III. Deep Dive</a>
+                <a class="vv-map-pill" href="#sec-scenarios" data-tr>IV. Field Scenarios</a>
+                <a class="vv-map-pill" href="#sec-scratchpad" data-tr>V. Notes & Checklist</a>
+                <a class="vv-map-pill" href="#sec-challenge" data-tr>VI. 6-Stage Quiz</a>
+                <a class="vv-map-pill" href="#sec-related" data-tr>VII. Related</a>
             </nav>
             <div id="sec-overview" class="vv-section-block">
                 <h5 class="vv-serif fw-bold mb-2" data-tr>I. Deep Guided Explanation (${isPro ? "Engineering Scope" : "Clear Intuition"})</h5>
@@ -971,9 +1072,27 @@ document.addEventListener("DOMContentLoaded", () => {
                 <p class="mb-2"><strong data-tr>Step-by-Step Mechanism:</strong> <span data-tr>${isPro ? `Primary energy capture feeds conditioning and control layers; thermal, aerodynamic, or electrochemical losses are minimized to preserve capacity factor.` : `First it captures natural energy, then converts it into usable electricity or heat, and finally delivers it safely to homes and businesses.`}</span></p>
                 <p class="mb-0"><strong data-tr>Key Trade-offs:</strong> <span data-tr>${isPro ? `CAPEX, siting bottlenecks, intermittency compensation, and lifecycle degradation must be weighed against LCOE and avoided carbon intensity.` : `It balances upfront building costs, weather or location limits, and maintenance—while keeping pollution near zero.`}</span></p>
             </div>
+            <div id="sec-scenarios" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>IV. Interactive Field Scenarios & Operating Modes</h5>
+                <p class="small text-muted mb-2" data-tr>Switch contexts to explore how ${term.term} behaves in different real-world environments:</p>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    ${scenarios.map((sc, i) => `<button type="button" class="vv-nav-btn vv-scen-btn ${i === 0 ? "active" : ""}" data-detail="${sc.detail}" data-tr>${sc.label}</button>`).join("")}
+                </div>
+                <div id="scenarioDetailOut" class="small p-3 rounded border" style="background:var(--vv-surface-soft);border-color:var(--vv-border)!important;" data-tr>${scenarios[0].detail}</div>
+            </div>
+            <div id="sec-scratchpad" class="vv-section-block">
+                <h5 class="vv-serif fw-bold mb-2" data-tr>V. Study Scratchpad & Mastery Checklist</h5>
+                <div class="d-flex flex-wrap gap-3 small mb-2">
+                    <label class="d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input mt-0"> <span data-tr>I understand the core intuition</span></label>
+                    <label class="d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input mt-0"> <span data-tr>I can trace the ${hasFormula ? "formula / units" : "system diagram"}</span></label>
+                    <label class="d-flex align-items-center gap-1"><input type="checkbox" class="form-check-input mt-0"> <span data-tr>I know one real-world trade-off</span></label>
+                </div>
+                <textarea id="cardScratchpad" class="form-control form-control-sm" rows="2" data-tr-placeholder placeholder="Write your own summary, formula reminder, or question for this folio (auto-saved locally)...">${savedNote}</textarea>
+                <div class="small text-muted mt-1" id="scratchpadStatus" data-tr>Notes auto-save on this device.</div>
+            </div>
             <div id="sec-challenge" class="vv-section-block">
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h5 class="vv-serif fw-bold mb-0" data-tr>IV. Four-Stage Mastery Check</h5>
+                    <h5 class="vv-serif fw-bold mb-0" data-tr>VI. Six-Stage Mastery Check</h5>
                     <button type="button" class="vv-nav-btn py-0 px-2" id="retryCardQuiz" data-tr>↻ Retry</button>
                 </div>
                 <div class="mb-3">
@@ -984,17 +1103,19 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="small mt-1 quiz-res" id="mcqFeedback"></div>
                 </div>
                 <div class="mb-3">
-                    <p class="small fw-semibold mb-1" data-tr>B. Fill in the Blank: ${blankQ.prompt}</p>
-                    <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="fillBlankAns" data-tr-placeholder placeholder="Type the missing word..."><button type="button" class="vv-nav-btn" id="checkFillBtn" data-tr>Check</button></div>
-                    <div class="small mt-1 quiz-res" id="fillFeedback"></div>
+                    <p class="small fw-semibold mb-1" data-tr>${conceptQ.prompt}</p>
+                    <div class="d-flex flex-column gap-2">
+                        ${conceptQ.options.map((opt, idx) => `<button type="button" class="vv-nav-btn text-start vv-concept-opt" data-correct="${opt.correct}" data-idx="${idx}" data-tr>${opt.label}</button>`).join("")}
+                    </div>
+                    <div class="small mt-1 quiz-res" id="conceptFeedback"></div>
                 </div>
-                <div>
-                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer: ${q3Prompt}</p>
+                <div class="mb-3">
+                    <p class="small fw-semibold mb-1" data-tr>C. Short Answer (Any Language Accepted): ${q3Prompt}</p>
                     <div class="d-flex gap-2"><input type="text" class="form-control form-control-sm" id="shortAns" data-tr-placeholder placeholder="${isPro ? 'e.g., thermal derating, Betz limit, LCOE...' : 'e.g., rooftops, dams, grids...'}"><button type="button" class="vv-nav-btn" id="checkShortBtn" data-tr>Evaluate</button></div>
                     <div class="small mt-1 quiz-res" id="shortFeedback"></div>
                 </div>
                 ${calcChallenge ? `
-                <div class="mt-3 pt-2 border-top">
+                <div class="mt-3 pt-2 border-top mb-3">
                     <p class="small fw-semibold mb-1" data-tr>${calcChallenge.promptHtml}</p>
                     <div class="d-flex gap-2">
                         <input type="number" step="any" class="form-control form-control-sm" id="calcAns" data-tr-placeholder placeholder="Enter value in ${calcChallenge.unit}">
@@ -1002,13 +1123,61 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     <div class="small mt-1 quiz-res" id="calcFeedback"></div>
                 </div>` : q4NonFormulaHtml}
+                <div class="mt-3 pt-2 border-top mb-3">
+                    <p class="small fw-semibold mb-1" data-tr>${oddOneQ.prompt}</p>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${oddOneQ.options.map(opt => `<button type="button" class="vv-nav-btn vv-odd-opt" data-correct="${opt.correct}" data-tr>${formatMathText(opt.label)}</button>`).join("")}
+                    </div>
+                    <div class="small mt-1 quiz-res" id="oddFeedback"></div>
+                </div>
+                <div class="mt-3 pt-2 border-top">
+                    <p class="small fw-semibold mb-2" data-tr>F. Quick Pairing Match: Pair ${term.term} with its correct Hall and Complexity Tier.</p>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-6 col-sm-5">
+                            <label class="small text-muted d-block mb-1" data-tr>Energy Hall</label>
+                            <select class="form-select form-select-sm" id="matchHallSel">
+                                <option value="">—</option>
+                                ${matchHallChoices.map(h => `<option value="${h}">${h}</option>`).join("")}
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-5">
+                            <label class="small text-muted d-block mb-1" data-tr>Complexity Tier</label>
+                            <select class="form-select form-select-sm" id="matchTierSel">
+                                <option value="">—</option>
+                                ${matchTierChoices.map(trv => `<option value="${trv}">${getTierLabel(trv)}</option>`).join("")}
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-2">
+                            <button type="button" class="vv-nav-btn w-100" id="checkMatchBtn" data-tr>Check</button>
+                        </div>
+                    </div>
+                    <div class="small mt-1 quiz-res" id="matchFeedback"></div>
+                </div>
             </div>
             <div id="sec-related" class="vv-section-block mb-0">
-                <h5 class="vv-serif fw-bold mb-2" data-tr>V. Connected Folios</h5>
+                <h5 class="vv-serif fw-bold mb-2" data-tr>VII. Connected Folios</h5>
                 <div class="d-flex flex-wrap gap-2">${relLinks || '<span class="small text-muted" data-tr>Explore via Search.</span>'}</div>
             </div>`;
 
-        // 4-option MCQ handler
+        // Section IV: Field Scenario switcher handler
+        panel.querySelectorAll(".vv-scen-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                panel.querySelectorAll(".vv-scen-btn").forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                const out = panel.querySelector("#scenarioDetailOut");
+                if (out) out.textContent = btn.dataset.detail;
+            });
+        });
+
+        // Section V: Persistent per-card scratchpad auto-save
+        const pad = panel.querySelector("#cardScratchpad");
+        const padStatus = panel.querySelector("#scratchpadStatus");
+        pad?.addEventListener("input", () => {
+            saveCardNote(noteKey, pad.value);
+            if (padStatus) padStatus.textContent = "Saved locally.";
+        });
+
+        // Q1: 4-option Hall MCQ handler
         panel.querySelectorAll(".vv-mcq-opt").forEach(btn => {
             btn.addEventListener("click", async () => {
                 const isOk = btn.dataset.correct === "true";
@@ -1022,23 +1191,33 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         });
 
-        // Unique per-card Fill-in-the-Blank handler
-        on("checkFillBtn", "click", async () => {
-            const val = (panel.querySelector("#fillBlankAns")?.value || "").trim().toLowerCase();
-            if (val && (val === blankQ.answer || blankQ.answer.includes(val) && val.length >= 4)) {
-                const msg = await tr(`✓ Correct! The missing word is "${blankQ.answer}".`);
-                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
-            } else {
-                const msg = await tr(`Not quite — Hint: ${blankQ.hint}`);
-                panel.querySelector("#fillFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
-            }
+        // Q2: Conceptual Impact 4-option MCQ handler
+        panel.querySelectorAll(".vv-concept-opt").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isOk = btn.dataset.correct === "true";
+                if (isOk) {
+                    const msg = await tr("✓ Spot on! That captures its core role.");
+                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+                } else {
+                    const msg = await tr(`Not quite — consider how ${term.term} improves ${term.category} efficiency or reliability.`);
+                    panel.querySelector("#conceptFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                }
+            });
         });
 
+        // Q3: Cross-Language Short Answer Evaluation (accepts English OR any other supported language!)
         on("checkShortBtn", "click", async () => {
-            const val = (panel.querySelector("#shortAns")?.value || "").trim().toLowerCase();
+            const rawVal = (panel.querySelector("#shortAns")?.value || "").trim();
+            if (!rawVal) {
+                panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Please type an answer first.")}</span>`;
+                return;
+            }
+            const normalizedEn = (await translateText(rawVal, "en", "auto")).toLowerCase();
+            const rawLower = rawVal.toLowerCase();
+            const combined = `${rawLower} ${normalizedEn}`;
             const termHits = (term.term || "").toLowerCase().split(/\W+/).filter(w => w.length >= 4);
-            const matchedTerm = termHits.some(w => val.includes(w));
-            if (matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon)/.test(val)) {
+            const matchedTerm = termHits.some(w => combined.includes(w));
+            if (matchedTerm || /(solar|wind|farm|roof|grid|battery|home|city|plant|clean|power|energy|dam|river|offshore|betz|wacc|derat|loss|efficien|thermal|voltage|cost|lcoe|capex|limit|store|heat|hydro|nuclear|carbon|panel|turbine|cell|storage|renewable|output|reliability|safe|electricity|watt|volt)/.test(combined)) {
                 panel.querySelector("#shortFeedback").innerHTML = `<span class="text-success">${await tr("✓ Solid connection!")}</span>`;
             } else {
                 panel.querySelector("#shortFeedback").innerHTML = `<span class="text-muted">${await tr("Close — try naming a relevant system, application, or constraint.")}</span>`;
@@ -1055,10 +1234,38 @@ document.addEventListener("DOMContentLoaded", () => {
             panel.querySelector("#tfFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
         });
 
+        // Q5: Odd-One-Out handler
+        panel.querySelectorAll(".vv-odd-opt").forEach(btn => {
+            btn.addEventListener("click", async () => {
+                const isOk = btn.dataset.correct === "true";
+                if (isOk) {
+                    const msg = await tr(`✓ Correct! "${oddOneQ.outlier}" belongs outside this ${term.category} group.`);
+                    panel.querySelector("#oddFeedback").innerHTML = `<span class="text-success">${msg}</span>`;
+                } else {
+                    const msg = await tr("Not quite — that option belongs with this hall.");
+                    panel.querySelector("#oddFeedback").innerHTML = `<span class="text-danger">${msg}</span>`;
+                }
+            });
+        });
+
+        // Q6: Quick Pairing Match handler
+        on("checkMatchBtn", "click", async () => {
+            const h = panel.querySelector("#matchHallSel")?.value;
+            const ti = panel.querySelector("#matchTierSel")?.value;
+            const okHall = h === term.category;
+            const okTier = ti === getTier(term);
+            if (okHall && okTier) {
+                panel.querySelector("#matchFeedback").innerHTML = `<span class="text-success">${await tr("✓ Perfect pair! Both Hall and Tier match.")}</span>`;
+            } else {
+                panel.querySelector("#matchFeedback").innerHTML = `<span class="text-danger">${await tr(`Not quite — expected ${term.category} · ${getTierLabel(getTier(term))}.`)}</span>`;
+            }
+        });
+
         on("retryCardQuiz", "click", () => {
             panel.querySelectorAll(".quiz-res").forEach(el => el.innerHTML = "");
-            const f = panel.querySelector("#fillBlankAns"), s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
-            if (f) f.value = ""; if (s) s.value = ""; if (c) c.value = "";
+            const s = panel.querySelector("#shortAns"), c = panel.querySelector("#calcAns");
+            const mh = panel.querySelector("#matchHallSel"), mt = panel.querySelector("#matchTierSel");
+            if (s) s.value = ""; if (c) c.value = ""; if (mh) mh.value = ""; if (mt) mt.value = "";
         });
         if (typeof renderMathInElement === "function") {
             renderMathInElement(panel, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
